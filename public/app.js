@@ -14,9 +14,16 @@
       const ok = () => { s.textContent = 'Tersalin'; setTimeout(() => s.textContent = awal, 1800); };
       navigator.clipboard?.writeText(i.value).then(ok, () => { i.hidden = false; i.select(); document.execCommand('copy') && ok(); });
     }
-    const d = document.querySelector('.pil details[open]');
+    const d = document.querySelector('.lainnya[open]');
     if (d && !d.contains(e.target)) d.open = false;
   }, true);
+
+  // Hanya di aplikasi yang dipasang ke layar utama: kunci ukuran supaya tidak bisa dicubit.
+  if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) {
+    const v = document.querySelector('meta[name=viewport]');
+    v.content += ',maximum-scale=1,user-scalable=no';
+    ['gesturestart', 'gesturechange'].forEach(n => document.addEventListener(n, e => e.target.closest('.peta') || e.preventDefault(), { passive: false }));
+  }
 
   // Cegah kirim ganda saat jaringan lambat.
   addEventListener('submit', e => {
