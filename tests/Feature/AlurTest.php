@@ -1,0 +1,369 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Http\Controllers\NaskahController;
+use App\Models\Article;
+use App\Models\Attendance;
+use App\Models\Edition;
+use App\Models\Location;
+use App\Models\MonthlyScore;
+use App\Models\Rubric;
+use App\Models\Target;
+use App\Models\User;
+use App\Support\Edisi;
+use App\Support\Kehadiran;
+use App\Support\Pengingat;
+use App\Support\Performa;
+use App\Support\Setelan;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class AlurTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const HP = 'Mozilla/5.0 (Linux; Android 14) Mobile';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Setelan::lupa();
+        Storage::fake('local');
+        Http::fake(['kobennews.id/*' => Http::response('ok'), '*' => Http::response('', 201)]);
+        Carbon::setTestNow('2026-12-29 10:00:00'); // Selasa
+    }
+
+    private function orang(array $peran = ['kontributor'], array $rubrik = ['Smart City'], int $target = 8, int $cadangan = 2, array $lain = []): User
+    {
+        $u = User::factory()->create(['roles' => $peran] + $lain);
+        $u->rubrics()->sync(Rubric::whereIn('name', $rubrik)->pluck('id'));
+        Target::create(['user_id' => $u->id, 'month' => '2026-01', 'amount' => $target, 'reserve' => $cadangan]);
+
+        return $u;
+    }
+
+    private function edisi(int $n = 46): Edition { return Edition::create(['number' => $n, 'deadline' => '2026-12-30 17:00:00']); }
+
+    private function isi(User $u, string $judul = 'Judul naskah'): array
+    {
+        return ['title' => $judul, 'body' => "Paragraf satu.\n\nParagraf dua.", 'rubric_id' => $u->rubrics()->value('rubrics.id')];
+    }
+
+    private function kirimNaskah(User $u, string $judul = 'Judul naskah'): Article
+    {
+        $a = $u->articles()->create(['rubric_id' => $u->rubrics()->value('rubrics.id'), 'status' => 'draf']);
+        $this->actingAs($u)->post("/naskah/{$a->id}/kirim", $this->isi($u, $judul))->assertRedirect('/naskah');
+
+        return $a->fresh();
+    }
+
+    private function setujui(User $editor, Article $a): Article
+    {
+        $this->actingAs($editor)->get("/editor/{$a->id}")->assertOk();
+        $this->put("/editor/{$a->id}/putuskan", ['aksi' => 'setuju', 'title' => $a->title, 'body' => $a->body.' Dikoreksi.', 'rubric_id' => $a->rubric_id])->assertRedirect('/editor');
+
+        return $a->fresh();
+    }
+
+    public function test_absen_hanya_di_dalam_radius_dan_wajib_foto(): void
+    {
+        $u = $this->orang();
+        Location::create(['name' => 'Kantor', 'lat' => -6.1702, 'lng' => 106.6403, 'radius' => 30]);
+        $foto = fn () => UploadedFile::fake()->image('w.jpg', 800, 600);
+        $this->actingAs($u)->withHeader('User-Agent', self::HP);
+
+        // Tanpa cek lokasi, foto ditolak.
+        $this->postJson('/absen/foto', ['foto' => $foto()])->assertStatus(422);
+        // 40 m ke utara: ditolak dan jaraknya disebut.
+        $this->postJson('/absen/cek', ['lat' => -6.1702 + 40 / 111195, 'lng' => 106.6403, 'akurasi' => 5])->assertStatus(422)->assertJson(['luar' => true])->assertJsonFragment(['jarak' => 40]);
+        $this->postJson('/absen/foto', ['foto' => $foto()])->assertStatus(422);
+        // Akurasi buruk ditolak.
+        $this->postJson('/absen/cek', ['lat' => -6.1702, 'lng' => 106.6403, 'akurasi' => 80])->assertStatus(422);
+        // 20 m: lolos, tetapi belum tercatat sebelum foto.
+        $this->postJson('/absen/cek', ['lat' => -6.1702 + 20 / 111195, 'lng' => 106.6403, 'akurasi' => 5])->assertOk();
+        $this->assertSame(0, Attendance::count());
+        $this->postJson('/absen/foto', [])->assertStatus(422);
+        $this->postJson('/absen/foto', ['foto' => $foto()])->assertOk();
+        $this->assertSame('hadir', Kehadiran::hariIni($u));
+        // Dua kali sehari tidak bisa.
+        $this->postJson('/absen/cek', ['lat' => -6.1702, 'lng' => 106.6403, 'akurasi' => 5])->assertStatus(422);
+        $this->assertSame(1, Attendance::count());
+
+        // Foto hanya untuk pemilik dan admin.
+        $id = Attendance::first()->id;
+        $this->get("/absen/$id/foto")->assertOk();
+        $this->actingAs($this->orang())->get("/absen/$id/foto")->assertForbidden();
+        $this->actingAs($this->orang(['admin']))->get("/absen/$id/foto")->assertOk();
+    }
+
+    public function test_absen_ditolak_dari_laptop_dan_saat_waktu_foto_habis(): void
+    {
+        $u = $this->orang();
+        Location::create(['name' => 'Kantor', 'lat' => -6.17, 'lng' => 106.64, 'radius' => 30]);
+        $d = ['lat' => -6.17, 'lng' => 106.64, 'akurasi' => 5];
+        $this->actingAs($u)->withHeader('User-Agent', 'Mozilla/5.0 (Windows NT 10.0)')->postJson('/absen/cek', $d)->assertStatus(422);
+        $this->withHeader('User-Agent', self::HP)->postJson('/absen/cek', $d)->assertOk();
+        Carbon::setTestNow(now()->addMinutes(4));
+        $this->postJson('/absen/foto', ['foto' => UploadedFile::fake()->image('w.jpg')])->assertStatus(422);
+        $this->assertSame(0, Attendance::count());
+    }
+
+    public function test_titik_khusus_hanya_untuk_akun_yang_dipilih(): void
+    {
+        [$a, $b] = [$this->orang(), $this->orang()];
+        Location::create(['name' => 'Khusus', 'lat' => -6.17, 'lng' => 106.64, 'radius' => 30, 'for_all' => false])->users()->sync([$a->id]);
+        $d = ['lat' => -6.17, 'lng' => 106.64, 'akurasi' => 5];
+        $this->withHeader('User-Agent', self::HP);
+        $this->actingAs($a)->postJson('/absen/cek', $d)->assertOk();
+        $this->actingAs($b)->postJson('/absen/cek', $d)->assertStatus(422);
+    }
+
+    public function test_alpha_otomatis_dan_izin_menggantikannya(): void
+    {
+        $u = $this->orang(lain: ['start_date' => '2026-12-28']);
+        $admin = $this->orang(['admin']);
+        $h = fn () => Kehadiran::bulan($u, '2026-12');
+        $this->assertSame('alpha', $h()['2026-12-28']['status']);
+        $this->assertSame('belum', $h()['2026-12-29']['status']);
+        $this->assertSame('libur', $h()['2026-12-27']['status']);
+
+        $this->actingAs($u)->post('/izin', ['type' => 'sakit', 'from' => '2026-12-28', 'to' => '2026-12-28', 'reason' => 'Demam'])->assertRedirect('/absensi');
+        $this->assertSame('menunggu', $h()['2026-12-28']['status']);
+        $l = $u->leaves()->first();
+        $this->post("/admin/izin/{$l->id}", ['status' => 'disetujui'])->assertForbidden();
+        $this->actingAs($admin)->post("/admin/izin/{$l->id}", ['status' => 'disetujui']);
+        $this->assertSame('izin', $h()['2026-12-28']['status']);
+
+        $this->actingAs($u)->post('/izin', ['type' => 'izin', 'from' => '2026-12-25', 'to' => '2026-12-25', 'reason' => 'Telat'])->assertSessionHasErrors('from');
+    }
+
+    public function test_contoh_rina_menghasilkan_78_2(): void
+    {
+        $this->assertSame(78.2, Performa::nilai(75, 75, 18 / 21 * 100, [50, 20, 30]));
+        $this->assertSame('Baik', Performa::kategori(78.2));
+        // Komponen kosong dilewati, bobotnya dibagi.
+        $this->assertSame(round((50 * 50 + 100 * 30) / 80, 1), Performa::nilai(50, null, 100, [50, 20, 30]));
+        $this->assertNull(Performa::nilai(null, null, null, [50, 20, 30]));
+
+        // Dihitung dari data: 22 hari wajib, 18 hadir, 1 izin, 3 alpha; 6 dari 8 naskah; 3 dari 4 tayang.
+        $u = $this->orang(lain: ['start_date' => '2026-10-01']);
+        $hari = array_keys(array_filter(Kehadiran::bulan($u, '2026-10'), fn ($x) => $x['wajib']));
+        $this->assertCount(22, $hari);
+        foreach ($hari as $i => $d) {
+            if ($i < 19) Attendance::create(['user_id' => $u->id, 'date' => $d, 'status' => $i < 18 ? 'hadir' : 'izin']);
+        }
+        for ($i = 0; $i < 6; $i++) {
+            $u->articles()->create(['rubric_id' => 1, 'title' => "N$i", 'body' => 'x', 'status' => $i < 4 ? 'selesai' : 'terkirim', 'first_submitted_at' => '2026-10-10 10:00', 'news_url' => $i < 3 ? "https://kobennews.id/n$i/" : null]);
+        }
+        $this->assertSame(78.2, Performa::hitung($u, '2026-10')['nilai']);
+    }
+
+    public function test_alur_naskah_sampai_edisi_berikutnya(): void
+    {
+        $e = $this->edisi();
+        $u = $this->orang();
+        $editor = $this->orang(['editor']);
+        $lay = $this->orang(['layouter', 'kontributor']);
+
+        $a = $this->kirimNaskah($u);
+        $this->assertSame('terkirim', $a->status);
+        $this->assertSame($e->id, $a->edition_id);
+        $this->assertSame(1, $editor->notifs()->count());
+        // Terkunci setelah dikirim.
+        $this->actingAs($u)->putJson("/naskah/{$a->id}", $this->isi($u))->assertStatus(409);
+        // Layouter belum menerima naskah yang belum disetujui.
+        $this->actingAs($lay)->get('/layout?hal=5')->assertOk()->assertDontSee('Judul naskah');
+
+        // Dua kali revisi tetap satu hitungan.
+        foreach ([1, 2] as $_) {
+            $this->actingAs($editor)->get("/editor/{$a->id}");
+            $this->put("/editor/{$a->id}/putuskan", ['aksi' => 'revisi', 'title' => 'J', 'body' => 'B', 'rubric_id' => $a->rubric_id])->assertSessionHasErrors('editor_note');
+            $this->put("/editor/{$a->id}/putuskan", ['aksi' => 'revisi', 'editor_note' => 'Tambah kutipan', 'title' => 'J', 'body' => 'B', 'rubric_id' => $a->rubric_id])->assertRedirect('/editor');
+            $this->actingAs($u)->post("/naskah/{$a->id}/kirim", $this->isi($u))->assertRedirect('/naskah');
+        }
+        $this->assertSame(1, Performa::hitung($u, '2026-12')['naskah']);
+        $this->assertSame(3, $editor->notifs()->count());
+
+        $a = $this->setujui($editor, $a);
+        $this->assertSame('siap', $a->status);
+        $this->assertStringNotContainsString('Dikoreksi', $a->original()->body);
+        $this->actingAs($lay)->get('/layout?hal=5')->assertSee('Judul naskah');
+
+        // Paket unduhan berisi docx dan foto yang sama persis dengan aslinya.
+        $foto = UploadedFile::fake()->image('asli.jpg', 1600, 1000)->getContent();
+        Storage::put('naskah/x.jpg', $foto);
+        $a->photos()->create(['path' => 'naskah/x.jpg', 'name' => 'asli.jpg', 'width' => 1600, 'height' => 1000, 'caption' => 'Warga', 'photographer' => 'Rina']);
+        $z = new \ZipArchive;
+        $z->open($this->get('/layout/unduh?hal=5')->assertOk()->baseResponse->getFile()->getPathname());
+        $n = 'H05_Smart-City_judul-naskah';
+        $this->assertSame($foto, $z->getFromName("$n/{$n}_foto01.jpg"));
+        file_put_contents($t = tempnam('/tmp', 'd'), $z->getFromName("$n/$n.docx"));
+        $d = new \ZipArchive;
+        $d->open($t);
+        $this->assertStringContainsString('Paragraf dua. Dikoreksi.', $d->getFromName('word/document.xml'));
+
+        // Editor mengubah setelah diunduh: layouter mendapat tanda versi baru.
+        Carbon::setTestNow(now()->addMinutes(5));
+        $this->actingAs($editor)->put("/editor/{$a->id}", ['title' => 'Judul naskah', 'body' => 'Baru', 'rubric_id' => $a->rubric_id]);
+        $this->assertTrue($a->fresh()->hasNewVersion());
+
+        // Edisi baru bisa ditutup setelah 12 halaman selesai.
+        $cad = $this->kirimNaskah($u, 'Belum terpakai');
+        $this->actingAs($lay)->post('/layout/selesaikan')->assertSessionHas('gagal');
+        for ($i = 1; $i <= 12; $i++) $this->post("/layout/halaman/$i", ['aksi' => 'selesai'])->assertRedirect();
+        $this->assertSame('selesai', $a->fresh()->status);
+        $this->post('/layout/selesaikan')->assertSessionHas('ok');
+        $baru = Edition::current();
+        $this->assertSame(47, $baru->number);
+        $this->assertSame('2027-01-06 17:00:00', $baru->deadline->toDateTimeString());
+        $this->assertSame($baru->id, $cad->fresh()->edition_id);
+        $this->assertSame($e->id, $a->fresh()->edition_id);
+        $this->assertSame($baru->id, $this->kirimNaskah($u, 'Untuk 47')->edition_id);
+        $this->assertSame(1, Edition::where('status', 'terbuka')->count());
+    }
+
+    public function test_naskah_setelah_target_menjadi_cadangan_dan_menggantikan_yang_ditolak(): void
+    {
+        $this->edisi();
+        $u = $this->orang(target: 10, cadangan: 2);
+        $editor = $this->orang(['editor']);
+        $n = [];
+        for ($i = 1; $i <= 12; $i++) { Carbon::setTestNow(now()->addSecond()); $n[$i] = $this->kirimNaskah($u, "Naskah $i"); }
+        $this->assertFalse($n[10]->reserve);
+        $this->assertTrue($n[11]->reserve);
+        $this->assertTrue($n[12]->reserve);
+
+        $this->actingAs($editor)->get("/editor/{$n[1]->id}");
+        $this->put("/editor/{$n[1]->id}/putuskan", ['aksi' => 'tolak', 'editor_note' => 'Bukan berita', 'title' => 'x', 'body' => 'x', 'rubric_id' => $n[1]->rubric_id]);
+        $this->assertSame('ditolak', $n[1]->fresh()->status);
+        $this->assertFalse($n[11]->fresh()->reserve);
+        $this->assertTrue($n[12]->fresh()->reserve);
+        $this->assertSame(11, Performa::hitung($u, '2026-12')['naskah']);
+    }
+
+    public function test_link_berita_hanya_dari_kobennews(): void
+    {
+        $this->assertSame('https://kobennews.id/berita-a/', NaskahController::rapikan('http://www.kobennews.id/berita-a?utm=x#y'));
+        foreach (['https://kobennews.id', 'https://kobennews.id.jahat.com/a', 'https://jahat.com/kobennews.id', 'https://redaksi.kobennews.id/a', 'https://x@kobennews.id/a', 'https://kobennews.id:8080/a', 'javascript:alert(1)'] as $x) $this->assertNull(NaskahController::rapikan($x), $x);
+
+        $this->edisi();
+        $u = $this->orang();
+        $editor = $this->orang(['editor']);
+        $a = $this->setujui($editor, $this->kirimNaskah($u, 'A'));
+        $b = $this->setujui($editor, $this->kirimNaskah($u, 'B'));
+        $this->actingAs($u)->post("/naskah/{$a->id}/link", ['news_url' => 'https://contoh.com/a'])->assertSessionHasErrors('link'.$a->id);
+        $this->post("/naskah/{$a->id}/link", ['news_url' => 'https://kobennews.id/berita-a'])->assertSessionHas('ok');
+        $this->post("/naskah/{$b->id}/link", ['news_url' => 'http://kobennews.id/berita-a/?x=1'])->assertSessionHasErrors('link'.$b->id);
+        $p = Performa::hitung($u, '2026-12');
+        $this->assertSame([1, 2, 50.0], [$p['tayang'], $p['setuju'], $p['n_link']]);
+    }
+
+    public function test_hak_akses_dan_kepemilikan(): void
+    {
+        $this->edisi();
+        [$a, $b] = [$this->orang(), $this->orang(rubrik: ['LIVE'])];
+        $n = $this->kirimNaskah($a);
+        $this->actingAs($b);
+        foreach (["/naskah/{$n->id}", "/editor/{$n->id}", '/editor', '/layout', '/admin', '/admin/akun', '/layout/unduh'] as $x) $this->get($x)->assertForbidden();
+        $d = $b->articles()->create(['rubric_id' => $b->rubrics()->value('rubrics.id')]);
+        $this->putJson("/naskah/{$d->id}", ['title' => 'x', 'rubric_id' => $a->rubrics()->value('rubrics.id')])->assertStatus(422);
+        $this->app['auth']->forgetGuards();
+        $this->get('/naskah')->assertRedirect('/masuk');
+    }
+
+    public function test_bulan_terkunci_tidak_berubah(): void
+    {
+        $admin = $this->orang(['admin']);
+        $u = $this->orang(target: 8);
+        $u->articles()->create(['rubric_id' => 1, 'title' => 'x', 'body' => 'x', 'status' => 'selesai', 'first_submitted_at' => '2026-11-10 10:00']);
+        $lama = Performa::hitung($u, '2026-11')['nilai'];
+        $this->actingAs($admin)->post('/admin/rekap/kunci?bulan=2026-12')->assertSessionHas('gagal');
+        $this->post('/admin/rekap/kunci?bulan=2026-11')->assertSessionHas('ok');
+        Target::where('user_id', $u->id)->update(['amount' => 1]);
+        Setelan::set('bobot_naskah', 100);
+        $this->assertSame($lama, Performa::hitung($u, '2026-11')['nilai']);
+        $this->assertSame(1, MonthlyScore::count());
+        $this->post("/admin/absensi/{$u->id}", ['date' => '2026-11-10', 'status' => 'hadir', 'reason' => 'x'])->assertSessionHas('gagal');
+        $this->get('/admin/rekap/unduh?bulan=2026-11')->assertOk();
+    }
+
+    public function test_pengingat_hanya_ke_yang_belum_beres(): void
+    {
+        $this->edisi();
+        [$a, $b] = [$this->orang(), $this->orang()];
+        $admin = $this->orang(['admin']);
+        Carbon::setTestNow('2026-12-28 08:59:00');
+        $this->assertSame([], Pengingat::jalankan());
+        Carbon::setTestNow('2026-12-28 09:00:00');
+        $this->assertSame(['h2'], Pengingat::jalankan());
+        $this->assertSame([], Pengingat::jalankan());
+        $this->assertSame([1, 1], [$a->notifs()->count(), $b->notifs()->count()]);
+        $this->kirimNaskah($a);
+        Carbon::setTestNow('2026-12-29 09:00:30');
+        $this->assertSame(['h1'], Pengingat::jalankan());
+        $this->assertSame([1, 2], [$a->notifs()->count(), $b->notifs()->count()]);
+        Carbon::setTestNow('2026-12-30 17:00:00');
+        $this->assertSame(['tutup'], Pengingat::jalankan());
+        $this->assertStringContainsString($b->name, $admin->notifs()->latest('id')->first()->body);
+        // Setelah deadline tetap diterima, dengan tanda terlambat.
+        Carbon::setTestNow('2026-12-31 09:00:00');
+        $this->assertTrue($this->kirimNaskah($b)->late);
+    }
+
+    public function test_kepala_koran_mengikuti_edisi(): void
+    {
+        $this->edisi();
+        $this->get('/masuk')->assertOk()->assertSee('Edisi 46')->assertSee('Pekan 5/Desember 2026')->assertSee('Th.MMXXVI/Pekan 5/Desember 2026/Rajab 1448 H')->assertSee('Deadline Edisi 46 besok, Rabu 17.00.');
+        Carbon::setTestNow('2026-12-31 09:00:00');
+        $k = Edisi::kepala();
+        $this->assertSame([31, 'Kamis', 'Hari ini', 'Sekarang Edisi 46, Pekan 5 Desember.'], [$k['tanggal'], $k['hari'], $k['atas'], $k['pesan']]);
+    }
+
+    public function test_akun_baru_membuat_kata_sandi_sendiri(): void
+    {
+        $admin = $this->orang(['admin']);
+        $this->actingAs($admin)->post('/admin/akun', ['name' => 'Sari', 'email' => 'Sari@Contoh.com', 'roles' => ['kontributor', 'layouter'], 'work_days' => [1, 2], 'start_date' => '2026-12-01', 'rubrics' => [1, 3], 'amount' => 5, 'reserve' => 1, 'active' => 1])->assertRedirect('/admin/akun');
+        $t = session('tautan')['url'];
+        $u = User::where('email', 'sari@contoh.com')->firstOrFail();
+        $this->assertSame([5, 2], [$u->target('2026-12')->amount, $u->rubrics()->count()]);
+        $this->post('/keluar');
+        $token = basename(parse_url($t, PHP_URL_PATH));
+        $d = ['token' => $token, 'email' => $u->email, 'password' => 'sandi-baru-1', 'password_confirmation' => 'sandi-baru-1'];
+        $this->get($t)->assertOk();
+        $this->post('/sandi', $d)->assertRedirect('/masuk');
+        $this->post('/sandi', $d)->assertSessionHasErrors('password');
+        $this->post('/masuk', ['email' => 'sari@contoh.com', 'password' => 'salah'])->assertSessionHasErrors('email');
+        $this->post('/masuk', ['email' => 'SARI@contoh.com', 'password' => 'sandi-baru-1'])->assertRedirect('/');
+        $this->assertAuthenticatedAs($u);
+        $u->update(['active' => false]);
+        $this->app['auth']->forgetGuards();
+        $this->get('/naskah')->assertRedirect('/masuk');
+    }
+
+    public function test_pendaftaran_admin_pertama_hanya_sekali(): void
+    {
+        $this->get('/mulai')->assertForbidden();
+        $url = \App\Http\Controllers\AuthController::tautanMulai();
+        $d = ['name' => 'Iki', 'email' => 'iki@contoh.com', 'password' => 'sandi-kuat-1', 'password_confirmation' => 'sandi-kuat-1'];
+        $this->get($url)->assertOk();
+        $this->post($url, $d)->assertRedirect('/admin/edisi');
+        $this->post('/keluar');
+        $this->get($url)->assertForbidden();
+    }
+
+    public function test_semua_halaman_terbuka(): void
+    {
+        $this->seed(\Database\Seeders\ContohSeeder::class);
+        $semua = User::factory()->create(['roles' => ['kontributor', 'editor', 'layouter', 'admin']]);
+        $this->actingAs($semua);
+        $id = Article::where('status', 'terkirim')->value('id');
+        foreach (['/', '/absen', '/absensi', '/naskah', '/link-berita', '/performa', '/notifikasi', '/editor', '/editor?status=semua', "/editor/$id", '/layout', '/admin', '/admin/akun', '/admin/akun/baru', '/admin/akun/'.$semua->id, '/admin/rubrik', '/admin/titik', '/admin/edisi', '/admin/absensi', '/admin/rekap', '/admin/pengaturan'] as $x) $this->get($x)->assertOk();
+        $rina = User::where('name', 'Rina Amalia')->first();
+        foreach ($rina->articles as $a) $this->actingAs($rina)->get('/naskah/'.$a->id)->assertOk();
+    }
+}

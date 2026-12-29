@@ -1,0 +1,2 @@
+<div><label for="password">Kata sandi baru</label><div class="sandi"><input class="in" id="password" name="password" type="password" autocomplete="new-password" minlength="8" required><button type="button" data-lihat="password">Lihat</button></div>@error('password')<div class="salah" role="alert">{{ $message }}</div>@enderror</div>
+<div><label for="password_confirmation">Ulangi kata sandi</label><input class="in" id="password_confirmation" name="password_confirmation" type="password" autocomplete="new-password" minlength="8" required></div>

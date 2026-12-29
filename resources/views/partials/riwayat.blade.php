@@ -1,0 +1,1 @@
+<section class="kartu"><h2 style="margin-bottom:12px">Riwayat</h2><div class="pisah kecil">@foreach($a->events as $x)<div><b>{{ $x->text }}</b><div class="redup">{{ $x->user?->name ?? 'Sistem' }}, {{ $x->created_at->translatedFormat('j M, H.i') }}</div>@if($x->note)<div>{{ $x->note }}</div>@endif</div>@endforeach</div></section>

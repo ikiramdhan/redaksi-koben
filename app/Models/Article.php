@@ -1,0 +1,69 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+
+class Article extends Model
+{
+    public const STATUS = [
+        'draf' => 'Draf', 'terkirim' => 'Terkirim', 'diperiksa' => 'Diperiksa', 'revisi' => 'Perlu revisi',
+        'siap' => 'Siap layout', 'dilayout' => 'Dilayout', 'selesai' => 'Selesai', 'ditolak' => 'Ditolak',
+    ];
+
+    public const DISETUJUI = ['siap', 'dilayout', 'selesai'];
+
+    protected $guarded = ['id'];
+
+    protected $casts = [
+        'reserve' => 'boolean', 'late' => 'boolean', 'first_submitted_at' => 'datetime', 'submitted_at' => 'datetime',
+        'approved_at' => 'datetime', 'content_changed_at' => 'datetime', 'downloaded_at' => 'datetime', 'news_at' => 'datetime',
+    ];
+
+    public function user() { return $this->belongsTo(User::class); }
+    public function rubric() { return $this->belongsTo(Rubric::class); }
+    public function edition() { return $this->belongsTo(Edition::class); }
+    public function editor() { return $this->belongsTo(User::class, 'editor_id'); }
+    public function photos() { return $this->hasMany(ArticlePhoto::class)->orderBy('id'); }
+    public function versions() { return $this->hasMany(ArticleVersion::class)->orderBy('id'); }
+    public function events() { return $this->hasMany(ArticleEvent::class)->orderByDesc('id'); }
+
+    public function statusText(): string { return self::STATUS[$this->status]; }
+
+    public function editable(): bool { return in_array($this->status, ['draf', 'revisi'], true); }
+
+    public function approved(): bool { return in_array($this->status, self::DISETUJUI, true); }
+
+    public function needsLink(): bool { return $this->approved() && ! $this->news_url; }
+
+    public function hasNewVersion(): bool
+    {
+        return $this->downloaded_at && $this->content_changed_at && $this->content_changed_at->gt($this->downloaded_at);
+    }
+
+    public function pageNo(): ?int { return $this->page ?: $this->rubric?->page_from; }
+
+    public function words(): int { return self::countWords($this->body); }
+
+    public static function countWords(?string $s): int
+    {
+        return count(preg_split('/\s+/u', trim((string) $s), -1, PREG_SPLIT_NO_EMPTY));
+    }
+
+    /** Naskah asli terakhir dari kontributor. */
+    public function original(): ?ArticleVersion { return $this->versions->where('kind', 'kirim')->last(); }
+
+    public function log(string $text, ?string $note = null): void
+    {
+        $this->events()->create(['user_id' => auth()->id(), 'text' => $text, 'note' => $note]);
+    }
+
+    /** Naskah yang dihitung pada bulan itu: dihitung dari kiriman pertama, tanpa yang ditolak. */
+    public function scopeCounted(Builder $q, string $month): Builder
+    {
+        $a = \Illuminate\Support\Carbon::createFromFormat('Y-m-d', $month.'-01')->startOfDay();
+
+        return $q->where('status', '!=', 'ditolak')->where('first_submitted_at', '>=', $a)->where('first_submitted_at', '<', $a->copy()->addMonth());
+    }
+}

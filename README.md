@@ -1,0 +1,58 @@
+# Redaksi Koben
+
+Aplikasi kontributor Koran Kota Benteng: absensi berbasis lokasi, naskah, layout, dan performa bulanan.
+Laravel 12, MySQL, PWA. Alamat: https://redaksi.kobennews.id
+
+## Peran
+
+Satu akun boleh memegang beberapa peran.
+
+| Peran | Yang dikerjakan |
+| --- | --- |
+| Kontributor | Absen (lokasi dan foto wajah), izin, tulis naskah, lampirkan link berita, lihat performa |
+| Editor | Antrean naskah, koreksi, setujui, minta revisi, tolak, cadangan |
+| Layouter | Papan 12 halaman, unduh paket ZIP, selesaikan edisi |
+| Admin | Akun, target, rubrik, titik absen, edisi, izin, koreksi absensi, rekap, pengaturan |
+
+## Update di server
+
+```
+git pull && bash deploy.sh
+```
+
+## Pasang pertama kali di server
+
+1. Clone repo ke folder `redaksi`. Subdomain diarahkan ke `redaksi/public`.
+2. `cp .env.example .env`, isi `DB_DATABASE`, `DB_USERNAME`, dan `DB_PASSWORD`.
+3. `bash deploy.sh`, lalu `php artisan key:generate`, lalu `php artisan optimize`.
+4. `php artisan koben:mulai` menampilkan tautan pendaftaran admin pertama (berlaku 3 hari, hanya selama belum ada admin).
+5. Cron tiap menit: `php ~/domains/kobennews.id/public_html/redaksi/artisan schedule:run`
+
+Setelah masuk sebagai admin: isi nomor edisi, titik absen, lalu akun.
+
+## Coba di komputer sendiri
+
+```
+composer install
+cp .env.example .env        # APP_ENV=local, isi database, hapus baris SESSION_SECURE_COOKIE
+php artisan key:generate
+php artisan migrate --seed  # data contoh
+php artisan serve
+```
+
+Akun contoh: `admin@contoh.test`, `editor@contoh.test`, `rina@contoh.test`, `fajar@contoh.test` (kontributor dan layouter). Kata sandinya `contoh-koben`.
+Tes: `php artisan test`.
+
+## Yang berjalan otomatis
+
+- `koben:pengingat` tiap menit: pengingat deadline H-2, H-1, hari-H, dan daftar yang belum mengirim.
+- `koben:hapus-foto` tiap malam: foto absen lebih dari 90 hari.
+- `koben:cadangkan` tiap malam: cadangan database 14 hari terakhir di `storage/app/cadangan`.
+
+Alpha tidak butuh tugas otomatis. Statusnya dihitung dari hari wajib, absen, izin, dan hari libur.
+
+## Catatan
+
+- Foto dan naskah disimpan di `storage/app/private`, hanya terbuka untuk peran yang berhak.
+- PWA tidak bisa mendeteksi GPS palsu secara andal. Koordinat, akurasi, jarak, dan foto disimpan supaya admin bisa memeriksa.
+- Email aktif setelah `MAIL_MAILER=smtp` dan akun mailbox diisi di `.env`. Sebelum itu, tautan kata sandi disalin dari menu Akun.

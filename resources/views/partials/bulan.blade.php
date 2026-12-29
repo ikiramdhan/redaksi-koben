@@ -1,0 +1,2 @@
+@php($b = Carbon\CarbonImmutable::parse($m.'-01'))
+<div class="baris tak-cetak" style="margin-bottom:16px"><a class="tbl p kc" href="{{ $alamat }}?bulan={{ $b->subMonth()->format('Y-m') }}" aria-label="Bulan sebelumnya"><x-ic n="balik"/></a><h2 style="min-width:150px;text-align:center">{{ $b->translatedFormat('F Y') }}</h2>@if($m < now()->format('Y-m'))<a class="tbl p kc" href="{{ $alamat }}?bulan={{ $b->addMonth()->format('Y-m') }}" aria-label="Bulan berikutnya"><x-ic n="balik" style="transform:scaleX(-1)"/></a>@endif</div>

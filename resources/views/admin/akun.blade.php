@@ -1,0 +1,8 @@
+@extends('layouts.app')
+@section('judul', 'Akun')
+@section('sub', $daftar->where('active', true)->count().' akun aktif')
+@section('aksi')<a class="tbl" href="/admin/akun/baru"><x-ic n="tambah"/><span class="desk-saja">Tambah akun</span><span class="hp-saja">Tambah</span></a>@endsection
+@section('isi')
+@if($t = session('tautan'))<section class="kartu kuning tumpuk rapat" style="margin-bottom:16px"><h2>Tautan kata sandi untuk {{ $t['nama'] }}</h2><p>Kirim tautan ini lewat WhatsApp. Berlaku 3 hari dan hanya bisa dipakai sekali. Setelah halaman ini ditutup, tautannya tidak tampil lagi.</p><div class="baris bungkus"><input class="in isi" id="tautan" readonly value="{{ $t['url'] }}" aria-label="Tautan kata sandi" style="min-width:200px"><button class="tbl" type="button" data-salin="tautan">Salin</button></div></section>@endif
+<div class="daftar">@foreach($daftar as $x)<div class="kartu baris bungkus"><span class="ava {{ $x->active ? 'k' : '' }}">{{ $x->initials() }}</span><div class="isi" style="min-width:180px"><a href="/admin/akun/{{ $x->id }}">{{ $x->name }}</a> @if(! $x->active)<span class="cip">Nonaktif</span>@elseif(! $x->password)<span class="cip menunggu">Belum buat kata sandi</span>@endif<div class="kecil redup">{{ $x->rolesText() }}{{ $x->rubrics->count() ? '. '.$x->rubrics->pluck('name')->join(', ') : '' }}</div></div><div class="baris"><form method="post" action="/admin/akun/{{ $x->id }}/tautan">@csrf<button class="tbl t kc" data-tanya="Buat tautan kata sandi baru untuk {{ $x->name }}? Tautan lamanya tidak berlaku lagi.">Tautan sandi</button></form><a class="tbl t kc" href="/admin/akun/{{ $x->id }}">Ubah</a></div></div>@endforeach</div>
+@endsection

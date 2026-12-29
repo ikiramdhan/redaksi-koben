@@ -1,0 +1,7 @@
+# Folder ini berada di bawah public_html situs utama. Isinya (kode, .env, storage)
+# hanya boleh dilayani lewat subdomain, yang diarahkan ke folder public/.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteCond %{HTTP_HOST} !^redaksi\. [NC]
+    RewriteRule ^ - [F,L]
+</IfModule>

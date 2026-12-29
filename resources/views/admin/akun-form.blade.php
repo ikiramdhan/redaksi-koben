@@ -1,0 +1,13 @@
+@extends('layouts.app')
+@section('judul', $u->exists ? $u->name : 'Akun baru')
+@section('balik', '/admin/akun')
+@section('isi')
+<form method="post" action="/admin/akun{{ $u->exists ? '/'.$u->id : '' }}" class="tumpuk" style="max-width:820px">@csrf @if($u->exists) @method('put') @endif
+<section class="kartu dua"><div><label for="name">Nama</label><input class="in" id="name" name="name" value="{{ old('name', $u->name) }}" required></div><div><label for="email">Email</label><input class="in" id="email" name="email" type="email" value="{{ old('email', $u->email) }}" required></div><div><label for="start_date">Mulai bertugas</label><input class="in" id="start_date" name="start_date" type="date" value="{{ old('start_date', $u->start_date->toDateString()) }}" required></div></section>
+<section class="kartu tumpuk"><fieldset><legend class="lbl">Peran, boleh lebih dari satu</legend><div class="pilih">@foreach(App\Models\User::ROLES as $k => $t)<label><input type="checkbox" name="roles[]" value="{{ $k }}" @checked(in_array($k, old('roles', $u->roles)))>{{ $t }}</label>@endforeach</div></fieldset>
+<fieldset><legend class="lbl">Rubrik yang dipegang</legend><div class="pilih">@foreach($rubrik as $r)<label><input type="checkbox" name="rubrics[]" value="{{ $r->id }}" @checked(in_array($r->id, old('rubrics', $u->exists ? $u->rubrics->modelKeys() : [])))>{{ $r->name }}</label>@endforeach</div></fieldset></section>
+<section class="kartu tumpuk"><div class="dua"><div><label for="amount">Target naskah per bulan</label><input class="in" id="amount" name="amount" type="number" min="0" max="200" value="{{ old('amount', $tg->amount) }}"></div><div><label for="reserve">Naskah cadangan per bulan</label><input class="in" id="reserve" name="reserve" type="number" min="0" max="100" value="{{ old('reserve', $tg->reserve) }}"></div></div><p class="kecil redup">Perubahan target berlaku mulai bulan ini. Kalau dia juga melayout, targetnya bisa dibuat lebih rendah.</p>
+<fieldset><legend class="lbl">Hari wajib absen</legend><div class="pilih">@foreach([1 => 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'] as $i => $h)<label><input type="checkbox" name="work_days[]" value="{{ $i }}" @checked(in_array($i, old('work_days', $u->work_days)))>{{ $h }}</label>@endforeach</div></fieldset></section>
+<div class="baris antara bungkus">@if($u->exists)<div class="pilih"><label><input type="checkbox" name="active" value="1" @checked($u->active)>Akun aktif</label></div>@else<input type="hidden" name="active" value="1"><p class="redup kecil isi">Setelah disimpan, muncul tautan untuk membuat kata sandinya.</p>@endif<button class="tbl b">{{ $u->exists ? 'Simpan perubahan' : 'Buat akun' }}</button></div>
+</form>
+@endsection
