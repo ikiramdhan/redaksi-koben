@@ -25,6 +25,9 @@
     ['gesturestart', 'gesturechange'].forEach(n => document.addEventListener(n, e => e.target.closest('.peta') || e.preventDefault(), { passive: false }));
   }
 
+  const isi = i => i.classList.toggle('belum-diisi', !i.value);
+  $$('input[type=date].in').forEach(i => { isi(i); ['input', 'change'].forEach(n => i.addEventListener(n, () => isi(i))); });
+
   // Cegah kirim ganda saat jaringan lambat.
   addEventListener('submit', e => {
     if (e.defaultPrevented) return;

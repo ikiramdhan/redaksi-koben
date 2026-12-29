@@ -1,5 +1,5 @@
 // Hanya berkas tampilan yang disimpan. Halaman dan foto selalu diambil dari server.
-const VERSI = 'koben-2', DASAR = ['/luring.html', '/app.css', '/img/menara.png', '/img/icon-192.png', '/font/jakarta.woff2'];
+const VERSI = 'koben-3', DASAR = ['/luring.html', '/app.css', '/img/menara.png', '/img/icon-192.png', '/font/jakarta.woff2'];
 self.addEventListener('install', e => e.waitUntil(caches.open(VERSI).then(c => c.addAll(DASAR)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== VERSI).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

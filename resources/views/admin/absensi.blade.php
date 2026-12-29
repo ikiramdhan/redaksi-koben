@@ -2,7 +2,7 @@
 @section('judul', 'Absensi')
 @section('sub', $t->translatedFormat('l, j F Y'))
 @section('isi')
-<form class="baris" style="margin-bottom:16px"><label for="tg" style="margin:0">Tanggal</label><input class="in" type="date" id="tg" name="tanggal" value="{{ $t->toDateString() }}" max="{{ today()->toDateString() }}" style="width:auto" onchange="this.form.submit()"></form>
+<form class="baris" style="margin-bottom:16px"><label for="tg" style="margin:0">Tanggal</label><input class="in" type="date" id="tg" name="tanggal" value="{{ $t->toDateString() }}" max="{{ today()->toDateString() }}" style="flex:1;max-width:220px" onchange="this.form.submit()"></form>
 <div class="kisi lebar-kanan"><div class="daftar" style="align-content:start">
 @forelse($daftar as $x)<section class="kartu"><div class="baris bungkus">@if($x['absen']?->photo)<a href="/absen/{{ $x['absen']->id }}/foto" target="_blank"><img src="/absen/{{ $x['absen']->id }}/foto" alt="Foto absen {{ $x['u']->name }}" width="72" height="72" loading="lazy" style="width:72px;height:72px;border-radius:16px;object-fit:cover"></a>@else<span class="ava">{{ $x['u']->initials() }}</span>@endif
 <div class="isi" style="min-width:160px"><b>{{ $x['u']->name }}</b><div class="kecil redup">@if($x['absen']?->checked_at && $x['status'] === 'hadir'){{ $x['absen']->checked_at->format('H.i') }}, {{ $x['absen']->location_name }}, {{ $x['absen']->distance }} m dari titik (± {{ $x['absen']->accuracy }} m)@endif @if($x['absen']?->corrected) Dikoreksi: {{ $x['absen']->note }}@endif</div></div><span class="cip {{ $x['status'] }}">{{ App\Support\Kehadiran::NAMA[$x['status']] }}</span></div>

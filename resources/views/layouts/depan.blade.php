@@ -8,6 +8,10 @@
 <link rel="stylesheet" href="/app.css?v={{ filemtime(public_path('app.css')) }}">
 </head>
 <body class="depan">
+<script>
+// iPhone versi baru menaruh halaman di bawah status bar tanpa memberi tahu tingginya. Isi sendiri kalau begitu.
+if (navigator.standalone) { const d = document.createElement('div'); d.style.cssText = 'position:fixed;top:0;height:env(safe-area-inset-top)'; document.body.append(d); if (!d.offsetHeight && screen.height - innerHeight < 10) document.documentElement.style.setProperty('--atas', screen.height >= 812 ? '50px' : '20px'); d.remove(); }
+</script>
 <main class="koran">
  <div class="pita"><span>{{ App\Support\Setelan::get('alamat_epaper') }}</span><b>GRATIS!</b></div>
  <div class="mast"><img src="/img/kepala.png" width="1710" height="182" alt="Kota Benteng">

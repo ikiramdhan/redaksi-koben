@@ -27,6 +27,10 @@
 @stack('kepala')
 </head>
 <body>
+<script>
+// iPhone versi baru menaruh halaman di bawah status bar tanpa memberi tahu tingginya. Isi sendiri kalau begitu.
+if (navigator.standalone) { const d = document.createElement('div'); d.style.cssText = 'position:fixed;top:0;height:env(safe-area-inset-top)'; document.body.append(d); if (!d.offsetHeight && screen.height - innerHeight < 10) document.documentElement.style.setProperty('--atas', screen.height >= 812 ? '50px' : '20px'); d.remove(); }
+</script>
 <div class="app">
  <aside class="samping">
   <img src="/img/logo.png" width="1000" height="610" alt="Koran Kota Benteng">
