@@ -36,6 +36,36 @@ Artisan::command('koben:cadangkan', function () {
     foreach (glob($dir.'/db-*.sql.gz') as $x) if (filemtime($x) < now()->subDays(14)->timestamp) unlink($x);
 })->purpose('Mencadangkan database, disimpan 14 hari');
 
+Artisan::command('koben:email', function () {
+    [$dari, $sandi, $uji] = [getenv('KOBEN_EMAIL'), getenv('KOBEN_SANDI'), getenv('KOBEN_UJI')];
+    if (! $sandi || ! filter_var($dari, FILTER_VALIDATE_EMAIL) || ! filter_var($uji, FILTER_VALIDATE_EMAIL)) {
+        $this->error('Alamat email atau kata sandi belum benar. Jalankan lagi: bash email.sh');
+
+        return 1;
+    }
+    // Uji dulu. Pengaturan baru disimpan hanya kalau emailnya benar-benar terkirim.
+    config(['mail.default' => 'smtp', 'mail.mailers.smtp.username' => $dari, 'mail.mailers.smtp.password' => $sandi, 'mail.mailers.smtp.timeout' => 20, 'mail.from.address' => $dari]);
+    app('mail.manager')->forgetMailers();
+    try {
+        Illuminate\Support\Facades\Mail::to($uji)->send(new App\Mail\Pemberitahuan('Email Redaksi Koben sudah aktif', 'Ini email percobaan. Notifikasi naskah, izin, dan pengingat deadline sekarang ikut dikirim lewat email.', url('/')));
+    } catch (Throwable $e) {
+        $this->error('Email belum terkirim, jadi tidak ada yang diubah. Periksa kata sandi mailbox-nya, lalu coba lagi.');
+        $this->line(mb_substr(str_replace($sandi, '***', $e->getMessage()), 0, 200));
+
+        return 1;
+    }
+    $f = base_path('.env');
+    $isi = file_get_contents($f);
+    foreach (['MAIL_MAILER' => 'smtp', 'MAIL_USERNAME' => $dari, 'MAIL_PASSWORD' => $sandi, 'MAIL_FROM_ADDRESS' => $dari] as $k => $v) {
+        $baris = $k.'="'.addcslashes($v, '\\"$').'"';
+        $isi = preg_replace_callback('/^'.$k.'=.*$/m', fn () => $baris, $isi, 1, $n);
+        if (! $n) $isi = rtrim($isi)."\n".$baris."\n";
+    }
+    file_put_contents($f, $isi, LOCK_EX);
+    $this->call('config:cache');
+    $this->info('Email aktif. Cek kotak masuk '.$uji.', termasuk folder spam.');
+})->purpose('Menguji lalu menyimpan pengaturan email, dipanggil dari email.sh');
+
 Schedule::command('koben:pengingat')->everyMinute()->withoutOverlapping(10);
 Schedule::command('koben:hapus-foto')->dailyAt('02:10');
 Schedule::command('koben:cadangkan')->dailyAt('02:30');

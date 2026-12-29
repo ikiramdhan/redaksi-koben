@@ -55,4 +55,4 @@ Alpha tidak butuh tugas otomatis. Statusnya dihitung dari hari wajib, absen, izi
 
 - Foto dan naskah disimpan di `storage/app/private`, hanya terbuka untuk peran yang berhak.
 - PWA tidak bisa mendeteksi GPS palsu secara andal. Koordinat, akurasi, jarak, dan foto disimpan supaya admin bisa memeriksa.
-- Email aktif setelah `MAIL_MAILER=smtp` dan akun mailbox diisi di `.env`. Sebelum itu, tautan kata sandi disalin dari menu Akun.
+- Email diaktifkan dengan `bash email.sh` di server. Sebelum itu, tautan kata sandi disalin dari menu Akun.
