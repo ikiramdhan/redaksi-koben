@@ -144,6 +144,19 @@ tr:last-child td{border-bottom:0}th:first-child,td:first-child{padding-left:0}th
 .tab button{border:0;background:none;min-height:40px;padding:0 14px;border-radius:11px;font-weight:600;font-size:14px;cursor:pointer}.tab button[aria-selected=true]{background:var(--tinta);color:#fff}
 .judul-in{font-size:24px;line-height:32px;font-weight:800;letter-spacing:-.5px;border:0;border-bottom:1px solid #A9B8D3;border-radius:0;padding:8px 0;width:100%;background:none;resize:none;field-sizing:content}
 
+/* Pemeriksa ejaan */
+.sorot{position:relative;background:#fff;border-radius:16px}.sorot .in{font-size:16px;line-height:28px;overflow-wrap:break-word;white-space:pre-wrap;margin:0;display:block}
+.sorot textarea{position:relative;background:transparent;overflow:hidden;resize:none;min-height:180px}
+#sorot{position:absolute;inset:0;color:transparent;border-color:transparent;background:none;overflow:hidden;pointer-events:none}
+#sorot mark{color:transparent;background:#FBD3CC;border-radius:4px}#sorot mark.pasti{background:#F9DB92}#sorot mark.pilih-ini{background:#9BBFF6}
+.ejaan{background:#F6F9FF;border-radius:20px;padding:18px}
+.ejaan ol{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:10px}
+.ejaan li{background:#fff;border-radius:16px;padding:14px 16px;display:grid;gap:10px}
+.ejaan .lihat{background:none;border:0;padding:0;text-align:left;cursor:pointer;font-weight:600;line-height:23px;overflow-wrap:anywhere}.ejaan .lihat small{display:block;font-size:13px;line-height:19px;font-weight:500;color:var(--redup)}
+.ejaan s{color:var(--merah);text-decoration-thickness:1.5px}
+.ejaan .ganti{min-height:44px;padding:6px 14px;border:0;border-radius:13px;background:var(--b1);color:#0A4BB0;font-weight:700;cursor:pointer}.ejaan .ganti:first-child{background:var(--biru);color:#fff}
+.ejaan .lain{min-height:44px;padding:6px 8px;border:0;background:none;color:var(--redup);font-weight:600;font-size:14px;cursor:pointer}.ejaan .lain:hover{text-decoration:underline}
+
 /* Papan layout */
 .papan{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(148px,1fr))}
 .lembar{background:#fff;border-radius:20px;padding:14px;color:inherit;font-weight:500;border:2px solid transparent}.lembar:hover{text-decoration:none;border-color:var(--b1)}.lembar[aria-current]{border-color:var(--biru)}
@@ -212,3 +225,4 @@ tr:last-child td{border-bottom:0}th:first-child,td:first-child{padding-left:0}th
 @media(max-width:999px){.menara-admin{height:104px!important}}
 @supports(-webkit-touch-callout:none){.in.belum-diisi:before{content:"Pilih tanggal";color:#64748F}}
 @media print{.cetak{display:block!important}.orang{display:none!important}}
+@media(min-width:1000px){.ejaan li{grid-template-columns:minmax(200px,1fr) auto;align-items:center;gap:16px;padding:11px 16px}.ejaan li .baris{justify-content:flex-end}}

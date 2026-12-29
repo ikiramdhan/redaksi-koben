@@ -53,7 +53,7 @@ if (navigator.standalone) { const d = document.createElement('div'); d.style.css
   @yield('isi')
  </main>
 </div>
-<div class="bawah">
+@if(count($menu) > 1)<div class="bawah">
  @php($utama = array_slice($menu, 0, 4))
  <nav class="pil" aria-label="Menu bawah">
   @foreach($utama as $i => [$p, $t, $ik])
@@ -61,7 +61,7 @@ if (navigator.standalone) { const d = document.createElement('div'); d.style.css
   <a href="{{ $p }}" @if($aktif === $p) aria-current="page" @endif><x-ic :n="$ik"/>{{ $t }}</a>
   @endforeach
  </nav>
-</div>
+</div>@endif
 <script src="/app.js?v={{ filemtime(public_path('app.js')) }}"></script>
 @stack('skrip')
 </body>

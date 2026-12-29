@@ -273,7 +273,7 @@ class AdminController extends Controller
 
     // Pengaturan umum
 
-    public function pengaturan() { return view('admin.pengaturan', ['catatan' => AuditLog::with('user')->latest('id')->take(15)->get()]); }
+    public function pengaturan() { return view('admin.pengaturan', ['kamus' => DB::table('kamus')->orderBy('kata')->pluck('kata'), 'catatan' => AuditLog::with('user')->latest('id')->take(15)->get()]); }
 
     public function simpanPengaturan(Request $r)
     {
@@ -288,5 +288,12 @@ class AdminController extends Controller
         AuditLog::catat('Mengubah pengaturan', $lama, $d);
 
         return back()->with('ok', 'Pengaturan tersimpan.');
+    }
+
+    public function hapusKamus(string $kata)
+    {
+        DB::table('kamus')->where('kata', $kata)->delete();
+
+        return back()->with('ok', '"'.$kata.'" dihapus dari kamus Koben.');
     }
 }

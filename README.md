@@ -51,6 +51,11 @@ Tes: `php artisan test`.
 
 Alpha tidak butuh tugas otomatis. Statusnya dihitung dari hari wajib, absen, izin, dan hari libur.
 
+## Pemeriksa ejaan
+
+Ruang koreksi editor memeriksa typo di perangkat editor, tanpa layanan luar. Berkasnya di `public/ejaan`: `aturan.js` (aturan dan daftar bentuk baku, bisa ditambah), kamus hunspell-id (LGPL-3.0, lihat `LISENSI-kamus.txt`), nspell (MIT), dan `umum.txt` (kata lazim, dari FrequencyWords, CC BY-SA 4.0).
+Nama dan istilah yang dimasukkan editor tersimpan di tabel `kamus` dan bisa dihapus admin di Pengaturan.
+
 ## Catatan
 
 - Foto dan naskah disimpan di `storage/app/private`, hanya terbuka untuk peran yang berhak.

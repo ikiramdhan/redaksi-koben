@@ -8,6 +8,7 @@ use App\Models\Rubric;
 use App\Models\User;
 use App\Support\Notify;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class EditorController extends Controller
 {
@@ -39,7 +40,7 @@ class EditorController extends Controller
         }
         $a->load('photos', 'events.user', 'versions', 'user', 'rubric', 'editor', 'edition');
 
-        return view('editor.buka', ['a' => $a, 'asli' => $a->original(), 'rubrik' => Rubric::where('active', true)->orWhere('id', $a->rubric_id)->orderBy('page_from')->get()]);
+        return view('editor.buka', ['a' => $a, 'asli' => $a->original(), 'kamus' => DB::table('kamus')->orderBy('kata')->pluck('kata'), 'rubrik' => Rubric::where('active', true)->orWhere('id', $a->rubric_id)->orderBy('page_from')->get()]);
     }
 
     public function ambil(Request $r, Article $a)
@@ -121,5 +122,14 @@ class EditorController extends Controller
         $a->log($a->reserve ? 'Menjadikan cadangan' : 'Menjadikan naskah utama');
 
         return back()->with('ok', $a->reserve ? 'Naskah disimpan sebagai cadangan.' : 'Naskah menjadi naskah utama.');
+    }
+
+    /** Nama orang, tempat, atau istilah yang memang benar, supaya tidak ditandai lagi oleh pemeriksa ejaan. */
+    public function tambahKamus(Request $r)
+    {
+        $kata = mb_strtolower($r->validate(['kata' => ['required', 'string', 'max:60', "regex:/^\\p{L}+(?:['’-]\\p{L}+)*$/u"]])['kata']);
+        DB::table('kamus')->insertOrIgnore(['kata' => $kata, 'user_id' => $r->user()->id, 'created_at' => now()]);
+
+        return response()->json(['ok' => true]);
     }
 }

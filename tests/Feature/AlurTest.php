@@ -356,6 +356,18 @@ class AlurTest extends TestCase
         $this->get($url)->assertForbidden();
     }
 
+    public function test_kamus_koben_dikelola_editor_dan_admin(): void
+    {
+        $this->actingAs($this->orang())->postJson('/editor/kamus', ['kata' => 'Cibodas'])->assertForbidden();
+        $this->actingAs($this->orang(['editor']))->postJson('/editor/kamus', ['kata' => 'Cibodas'])->assertOk();
+        $this->postJson('/editor/kamus', ['kata' => 'cibodas'])->assertOk();
+        $this->postJson('/editor/kamus', ['kata' => '<b>x</b>'])->assertStatus(422);
+        $this->assertDatabaseCount('kamus', 1);
+        $this->actingAs($this->orang(['admin']))->get('/admin/pengaturan')->assertSee('cibodas');
+        $this->delete('/admin/kamus/cibodas')->assertSessionHas('ok');
+        $this->assertDatabaseCount('kamus', 0);
+    }
+
     public function test_semua_halaman_terbuka(): void
     {
         $this->seed(\Database\Seeders\ContohSeeder::class);

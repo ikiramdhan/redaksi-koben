@@ -54,7 +54,8 @@ Route::middleware('auth')->group(function () {
 
     Route::middleware('peran:editor,admin')->prefix('editor')->group(function () {
         Route::get('/', [EditorController::class, 'index']);
-        Route::get('/{a}', [EditorController::class, 'buka']);
+        Route::post('/kamus', [EditorController::class, 'tambahKamus'])->middleware('throttle:60,1');
+        Route::get('/{a}', [EditorController::class, 'buka'])->whereNumber('a');
         Route::put('/{a}', [EditorController::class, 'simpan']);
         Route::match(['post', 'put'], '/{a}/putuskan', [EditorController::class, 'putuskan']);
         Route::post('/{a}/ambil', [EditorController::class, 'ambil']);
@@ -99,5 +100,6 @@ Route::middleware('auth')->group(function () {
         Route::get('/rekap/unduh', [AdminController::class, 'unduhRekap']);
         Route::get('/pengaturan', [AdminController::class, 'pengaturan']);
         Route::post('/pengaturan', [AdminController::class, 'simpanPengaturan']);
+        Route::delete('/kamus/{kata}', [AdminController::class, 'hapusKamus']);
     });
 });
