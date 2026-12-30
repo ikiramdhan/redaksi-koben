@@ -59,7 +59,9 @@ object Notif {
         @Suppress("DEPRECATION")
         val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(c, SALURAN) else Notification.Builder(c).setPriority(Notification.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_ALL)
         (c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(id, b.setSmallIcon(R.drawable.notif).setColor(c.getColor(R.color.biru))
-            .setContentTitle(judul).setContentText(isi).setStyle(Notification.BigTextStyle().bigText(isi)).setContentIntent(buka).setAutoCancel(true).build())
+            .setContentTitle(judul).setContentText(isi).setStyle(Notification.BigTextStyle().bigText(isi)).setContentIntent(buka).setAutoCancel(true)
+            // Grup sendiri supaya Android tidak menggabungkannya; ketukan selalu membuka naskah yang dimaksud.
+            .setGroup("n$id").build())
     }
 }
 

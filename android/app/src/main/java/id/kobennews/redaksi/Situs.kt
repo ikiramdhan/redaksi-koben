@@ -65,5 +65,15 @@ object Situs {
 /** Kabar dari tugas latar belakang ke halaman yang sedang terbuka. */
 object Kabar {
     @Volatile var layar: MainActivity? = null
-    fun kirim(nama: String, isi: JSONObject) { layar?.siarkan(nama, isi) }
+    private val tertunda = ArrayDeque<Pair<String, JSONObject>>()
+
+    /** Hasil akhir unggahan disimpan selama aplikasi tidak terlihat, lalu disampaikan saat dibuka lagi. */
+    fun kirim(nama: String, isi: JSONObject) {
+        val l = layar
+        if (l != null) return l.siarkan(nama, isi)
+        if (isi.optString("keadaan") !in listOf("selesai", "gagal")) return
+        synchronized(tertunda) { tertunda.addLast(nama to isi); if (tertunda.size > 30) tertunda.removeFirst() }
+    }
+
+    fun sampaikan(l: MainActivity) = synchronized(tertunda) { while (tertunda.isNotEmpty()) tertunda.removeFirst().let { l.siarkan(it.first, it.second) } }
 }
