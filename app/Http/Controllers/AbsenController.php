@@ -49,6 +49,15 @@ class AbsenController extends Controller
         if ($this->hariIni($r)?->status === 'hadir') return response()->json(['ok' => false, 'pesan' => 'Kamu sudah absen hari ini.'], 422);
         if (! preg_match('/Mobi|Android|iPhone|iPad/i', (string) $r->userAgent())) return response()->json(['ok' => false, 'pesan' => 'Absen hanya bisa lewat ponsel.'], 422);
 
+        $aplikasi = AplikasiController::dariAplikasi($r);
+        if ($r->user()->android_only && ! $aplikasi) return response()->json(['ok' => false, 'pesan' => 'Akunmu wajib absen lewat aplikasi Android. Unduh di '.url('/android').'.'], 422);
+        if ($r->boolean('tiruan')) {
+            \App\Models\AuditLog::catat('Lokasi tiruan ditolak: '.$r->user()->name, null, ['lat' => $d['lat'], 'lng' => $d['lng']]);
+            Notify::peran('admin', 'Lokasi tiruan ditolak', $r->user()->name.' mencoba absen dengan lokasi tiruan pukul '.now()->format('H.i').'.', '/admin/absensi');
+
+            return response()->json(['ok' => false, 'pesan' => 'Ponselmu memakai lokasi tiruan. Matikan aplikasi pengubah lokasi, lalu coba lagi.'], 422);
+        }
+
         $titik = Kehadiran::titik($r->user());
         if ($titik->isEmpty()) return response()->json(['ok' => false, 'pesan' => 'Admin belum mengisi titik absen.'], 422);
         if ($d['akurasi'] > self::AKURASI) {
@@ -61,7 +70,7 @@ class AbsenController extends Controller
         if ($dekat['j'] > $dekat['t']->radius) {
             return response()->json($info + ['ok' => false, 'luar' => true, 'pesan' => 'Kamu '.number_format($j, 0, ',', '.').' m dari '.$dekat['t']->name.'. Absen baru bisa di dalam '.$dekat['t']->radius.' m.'], 422);
         }
-        $r->session()->put('absen', ['id' => $dekat['t']->id, 'nama' => $dekat['t']->name, 'lat' => $d['lat'], 'lng' => $d['lng'], 'akurasi' => $info['akurasi'], 'jarak' => $j, 'sampai' => now()->addMinutes(3)->timestamp]);
+        $r->session()->put('absen', ['id' => $dekat['t']->id, 'nama' => $dekat['t']->name, 'lat' => $d['lat'], 'lng' => $d['lng'], 'akurasi' => $info['akurasi'], 'jarak' => $j, 'sumber' => $aplikasi ? 'android' : 'web', 'sampai' => now()->addMinutes(3)->timestamp]);
 
         return response()->json($info + ['ok' => true]);
     }
@@ -77,7 +86,7 @@ class AbsenController extends Controller
 
         $path = 'absen/'.now()->format('Y-m').'/'.Str::uuid().'.jpg';
         Storage::put($path, $jpg);
-        $isi = ['status' => 'hadir', 'checked_at' => now(), 'location_id' => $s['id'], 'location_name' => $s['nama'], 'lat' => $s['lat'], 'lng' => $s['lng'], 'accuracy' => $s['akurasi'], 'distance' => $s['jarak'], 'photo' => $path, 'note' => null, 'corrected' => false];
+        $isi = ['status' => 'hadir', 'checked_at' => now(), 'location_id' => $s['id'], 'location_name' => $s['nama'], 'lat' => $s['lat'], 'lng' => $s['lng'], 'accuracy' => $s['akurasi'], 'distance' => $s['jarak'], 'photo' => $path, 'source' => $s['sumber'], 'note' => null, 'corrected' => false];
         try {
             $a = $this->hariIni($r);
             if ($a?->status === 'hadir') throw new \RuntimeException;

@@ -356,6 +356,37 @@ class AlurTest extends TestCase
         $this->get($url)->assertForbidden();
     }
 
+    public function test_aplikasi_android_menolak_lokasi_tiruan_dan_bisa_diwajibkan(): void
+    {
+        $u = $this->orang(lain: ['android_only' => true]);
+        $admin = $this->orang(['admin']);
+        Location::create(['name' => 'Kantor', 'lat' => -6.17, 'lng' => 106.64, 'radius' => 30]);
+        $d = ['lat' => -6.17, 'lng' => 106.64, 'akurasi' => 5];
+        $this->actingAs($u)->withHeader('User-Agent', self::HP)->postJson('/absen/cek', $d)->assertStatus(422);
+        $this->withHeader('User-Agent', self::HP.' RedaksiKoben/1');
+        $this->postJson('/absen/cek', $d + ['tiruan' => 1])->assertStatus(422);
+        $this->assertSame('Lokasi tiruan ditolak', $admin->notifs()->first()->title);
+        $this->postJson('/absen/cek', $d + ['tiruan' => 0])->assertOk();
+        $this->postJson('/absen/foto', ['foto' => UploadedFile::fake()->image('w.jpg')])->assertOk();
+        $this->assertSame('android', Attendance::first()->source);
+    }
+
+    public function test_aplikasi_android_mengambil_notifikasi_dan_mengulang_unggahan(): void
+    {
+        $this->getJson('/aplikasi/keadaan')->assertExactJson(['masuk' => false]);
+        $u = $this->orang();
+        $u->notifs()->create(['title' => 'Lama', 'body' => 'x']);
+        $akhir = $this->actingAs($u)->getJson('/aplikasi/keadaan?sejak=0')->assertJson(['masuk' => true, 'notif' => []])->json('akhir');
+        $u->notifs()->create(['title' => 'Baru', 'body' => 'y', 'url' => '/naskah']);
+        $this->getJson('/aplikasi/keadaan?sejak='.$akhir)->assertJsonCount(1, 'notif')->assertJsonPath('notif.0.judul', 'Baru');
+
+        $a = $u->articles()->create(['rubric_id' => $u->rubrics()->value('rubrics.id')]);
+        $k = (string) \Illuminate\Support\Str::uuid();
+        foreach ([1, 2] as $_) $this->post("/naskah/{$a->id}/foto", ['foto' => UploadedFile::fake()->image('a.jpg', 1600, 900), 'kunci' => $k])->assertOk();
+        $this->assertSame(1, $a->photos()->count());
+        $this->get('/android')->assertOk();
+    }
+
     public function test_kamus_koben_dikelola_editor_dan_admin(): void
     {
         $this->actingAs($this->orang())->postJson('/editor/kamus', ['kata' => 'Cibodas'])->assertForbidden();

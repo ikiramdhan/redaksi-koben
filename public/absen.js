@@ -7,6 +7,16 @@
 
   // Baca GPS beberapa detik, pakai hasil yang paling akurat.
   const lokasi = () => new Promise((ok, gagal) => {
+    // Di aplikasi Android, lokasi dibaca langsung dari ponsel supaya lokasi tiruan ketahuan.
+    if (window.KobenAndroid) {
+      const dengar = ({ detail: d }) => {
+        if (d.sementara) return kata('Membaca lokasi', 'Akurasi ± ' + Math.round(d.accuracy) + ' m. Diam sebentar supaya lebih tepat.');
+        removeEventListener('koben:lokasi', dengar);
+        d.kode ? gagal({ code: d.kode }) : ok(d);
+      };
+      addEventListener('koben:lokasi', dengar);
+      return KobenAndroid.lokasi();
+    }
     if (!navigator.geolocation) return gagal({ code: 2 });
     let baik, galat;
     const selesai = () => { navigator.geolocation.clearWatch(w); clearTimeout(t); baik ? ok(baik) : gagal(galat || { code: 3 }); };
@@ -23,7 +33,7 @@
     kata('Membaca lokasi', 'Tunggu beberapa detik.');
     try {
       const c = await lokasi();
-      const r = await kirim('/absen/cek', 'POST', { lat: c.latitude, lng: c.longitude, akurasi: c.accuracy });
+      const r = await kirim('/absen/cek', 'POST', { lat: c.latitude, lng: c.longitude, akurasi: c.accuracy, tiruan: c.tiruan ? 1 : 0 });
       const d = await r.json().catch(() => ({ pesan: 'Server belum menjawab. Coba lagi.' }));
       $('radar').classList.toggle('luar', !!d.luar);
       if (d.jarak != null) { const s = Math.min(125, d.jarak / d.radius * 85); $('aku').hidden = false; $('aku').style.transform = `translate(${s * .7}px,${-s * .7}px)`; }
@@ -31,7 +41,7 @@
       kata('Lokasi cocok', d.jarak + ' m dari ' + d.titik + '. Lanjut foto wajah.');
       await kamera();
     } catch (e) {
-      kata('Lokasi tidak terbaca', e.code === 1 ? 'Izin lokasi ditolak. Izinkan lokasi untuk situs ini di pengaturan peramban, lalu coba lagi.' : navigator.onLine ? 'Nyalakan GPS, pindah ke tempat terbuka, lalu coba lagi.' : 'Tidak ada internet. Absen membutuhkan internet.');
+      kata('Lokasi tidak terbaca', e.code === 1 ? window.KobenAndroid ? 'Izin lokasi ditolak. Buka Pengaturan ponsel, Aplikasi, Redaksi Koben, lalu izinkan lokasi yang akurat.' : 'Izin lokasi ditolak. Izinkan lokasi untuk situs ini di pengaturan peramban, lalu coba lagi.' : navigator.onLine ? 'Nyalakan GPS, pindah ke tempat terbuka, lalu coba lagi.' : 'Tidak ada internet. Absen membutuhkan internet.');
     } finally { sibuk(false); }
   };
 
@@ -41,7 +51,7 @@
   async function kamera() {
     try {
       arus = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false });
-    } catch { return kata('Kamera tidak terbuka', 'Izinkan kamera untuk situs ini di pengaturan peramban, lalu coba lagi. Absen belum tercatat.'); }
+    } catch { return kata('Kamera tidak terbuka', (window.KobenAndroid ? 'Buka Pengaturan ponsel, Aplikasi, Redaksi Koben, lalu izinkan kamera.' : 'Izinkan kamera untuk situs ini di pengaturan peramban, lalu coba lagi.') + ' Absen belum tercatat.'); }
     $('video').srcObject = arus;
     $('kamera-ket').textContent = 'Hadapkan wajah ke kamera, lalu tekan tombol kuning.';
     tampil(false); $('kamera').hidden = false; $('rana').focus();

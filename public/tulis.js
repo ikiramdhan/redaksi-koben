@@ -61,6 +61,27 @@
     h.onerror = () => { sedang = false; gagal(b, x.name + ': internet terputus.', x); lanjut(); };
     h.send(d);
   }
+  // Di aplikasi Android, foto masuk antrean ponsel: tetap terunggah walau aplikasi ditutup atau sinyal putus.
+  if (window.KobenAndroid?.pilihFoto) {
+    const baris = {};
+    const terima = d => {
+      if (String(d.artikel) !== id) return;
+      let b = baris[d.kunci];
+      if (!b && d.keadaan !== 'selesai') { b = baris[d.kunci] = document.createElement('div'); $('proses').append(b); }
+      if (d.keadaan === 'antre' || d.keadaan === 'persen') {
+        if (!b.querySelector('i')) { b.className = 'kecil'; b.dataset.jalan = 1; const n = document.createElement('div'); n.textContent = d.nama; b.replaceChildren(n); b.insertAdjacentHTML('beforeend', '<div class="batang"><i style="width:0"></i></div>'); }
+        b.querySelector('i').style.width = (d.persen || 0) + '%';
+        b.firstChild.textContent = d.nama + (d.tunggu ? ', menunggu internet' : '');
+      } else {
+        delete baris[d.kunci];
+        if (d.keadaan === 'gagal') gagal(b, d.nama + ': ' + (d.pesan || 'gagal diunggah.'), null);
+        else { b?.remove(); const w = document.createElement('div'); w.innerHTML = d.html || ''; const g = w.querySelector('figure'); if (g && !$('foto').querySelector(`[data-foto="${g.dataset.foto}"]`)) { $('foto').append(g); jumlah(); } }
+      }
+    };
+    addEventListener('koben:foto', e => terima(e.detail));
+    JSON.parse(KobenAndroid.antrean(id)).forEach(terima);
+    $('jatuh').addEventListener('click', e => { e.preventDefault(); KobenAndroid.pilihFoto(id, 10 - $('foto').children.length - $('proses').querySelectorAll('[data-jalan]').length); });
+  }
   $('berkas').onchange = e => { tambah(e.target.files); e.target.value = ''; };
   const j = $('jatuh');
   ['dragover', 'dragenter'].forEach(n => j.addEventListener(n, e => { e.preventDefault(); j.classList.add('atas'); }));

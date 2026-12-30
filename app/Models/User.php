@@ -11,13 +11,13 @@ class User extends Authenticatable
 
     public const ROLES = ['kontributor' => 'Kontributor', 'editor' => 'Editor', 'layouter' => 'Layouter', 'admin' => 'Admin'];
 
-    protected $fillable = ['name', 'email', 'password', 'roles', 'work_days', 'start_date', 'active'];
+    protected $fillable = ['name', 'email', 'password', 'roles', 'work_days', 'start_date', 'active', 'android_only'];
 
     protected $hidden = ['password', 'remember_token'];
 
     protected function casts(): array
     {
-        return ['password' => 'hashed', 'roles' => 'array', 'work_days' => 'array', 'start_date' => 'date', 'active' => 'boolean'];
+        return ['password' => 'hashed', 'roles' => 'array', 'work_days' => 'array', 'start_date' => 'date', 'active' => 'boolean', 'android_only' => 'boolean'];
     }
 
     public function rubrics() { return $this->belongsToMany(Rubric::class)->orderBy('page_from'); }

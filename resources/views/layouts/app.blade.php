@@ -12,6 +12,7 @@
   $kon ? ['/link-berita', 'Link berita', 'link'] : null,
   ...($u->has('admin') ? [['/admin/absensi', $kon ? 'Absensi tim' : 'Absensi', 'kalender'], ['/admin/rekap', 'Rekap', 'grafik'], ['/admin/akun', 'Akun', 'orang'], ['/admin/edisi', 'Edisi', 'jam'], ['/admin/rubrik', 'Rubrik', 'rubrik'], ['/admin/titik', 'Titik absen', 'titik'], ['/admin/pengaturan', 'Pengaturan', 'atur']] : []),
  ]));
+ if (preg_match('/Android/', (string) request()->userAgent()) && ! App\Http\Controllers\AplikasiController::dariAplikasi(request()) && App\Http\Controllers\AplikasiController::versi()) $menu[] = ['/android', 'Aplikasi Android', 'unduh'];
  $kini = '/'.trim(request()->path(), '/');
  $aktif = collect($menu)->pluck(0)->filter(fn ($p) => $p === $kini || ($p !== '/' && $p !== '/admin' && str_starts_with($kini, $p.'/')) )->sortByDesc(fn ($p) => strlen($p))->first();
  $n = $u->notifs()->whereNull('read_at')->count();

@@ -73,7 +73,7 @@ class AdminController extends Controller
             'roles' => 'required|array|min:1', 'roles.*' => 'in:kontributor,editor,layouter,admin', 'work_days' => 'nullable|array', 'work_days.*' => 'integer|between:1,7',
             'start_date' => 'required|date', 'rubrics' => 'nullable|array', 'rubrics.*' => 'exists:rubrics,id', 'amount' => 'nullable|integer|between:0,200', 'reserve' => 'nullable|integer|between:0,100',
         ], ['roles.required' => 'Pilih paling sedikit satu peran.', 'email.unique' => 'Email itu sudah dipakai akun lain.']);
-        $isi = ['name' => $d['name'], 'email' => mb_strtolower($d['email']), 'roles' => array_values($d['roles']), 'work_days' => array_map('intval', $d['work_days'] ?? []), 'start_date' => $d['start_date'], 'active' => $r->boolean('active')];
+        $isi = ['name' => $d['name'], 'email' => mb_strtolower($d['email']), 'roles' => array_values($d['roles']), 'work_days' => array_map('intval', $d['work_days'] ?? []), 'start_date' => $d['start_date'], 'active' => $r->boolean('active'), 'android_only' => $r->boolean('android_only')];
         $baru = ! $u?->exists;
         if (! $baru && $u->id === $r->user()->id && (! $isi['active'] || ! in_array('admin', $isi['roles'], true))) abort(422, 'Kamu tidak bisa mencabut peran admin atau menonaktifkan akunmu sendiri.');
         DB::transaction(function () use (&$u, $isi, $d, $baru) {

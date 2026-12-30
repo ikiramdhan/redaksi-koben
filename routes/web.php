@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AbsenController;
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\AplikasiController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BerandaController;
 use App\Http\Controllers\EditorController;
@@ -22,6 +23,8 @@ Route::middleware('guest')->group(function () {
 Route::get('/sandi/{token}', [AuthController::class, 'sandi']);
 Route::post('/sandi', [AuthController::class, 'simpanSandi'])->middleware('throttle:10,10');
 Route::get('/notif/terbaru', [NotifController::class, 'terbaru']);
+Route::get('/aplikasi/keadaan', [AplikasiController::class, 'keadaan'])->middleware('throttle:60,1');
+Route::get('/android', [AplikasiController::class, 'halaman']);
 
 Route::middleware('auth')->group(function () {
     Route::post('/keluar', [AuthController::class, 'keluar']);

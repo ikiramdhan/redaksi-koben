@@ -18,6 +18,8 @@
     if (d && !d.contains(e.target)) d.open = false;
   }, true);
 
+  if (window.KobenAndroid) window.print = () => KobenAndroid.cetak(document.title);
+
   // Hanya di aplikasi yang dipasang ke layar utama: kunci ukuran supaya tidak bisa dicubit.
   if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) {
     const v = document.querySelector('meta[name=viewport]');
@@ -40,7 +42,7 @@
   if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('/sw.js').catch(() => {});
 
   const k = document.getElementById('izin-push');
-  if (k && 'PushManager' in window && 'serviceWorker' in navigator && Notification.permission !== 'denied') {
+  if (k && !window.KobenAndroid && 'PushManager' in window && 'serviceWorker' in navigator && Notification.permission !== 'denied') {
     navigator.serviceWorker.ready.then(async r => {
       const daftar = async s => kirim('/notif/langganan', 'POST', { endpoint: s.endpoint });
       const ada = await r.pushManager.getSubscription();

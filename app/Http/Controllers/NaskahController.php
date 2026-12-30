@@ -109,6 +109,9 @@ class NaskahController extends Controller
     public function unggah(Request $r, Article $a)
     {
         $this->milik($r, $a);
+        // Aplikasi Android mengulang unggahan saat jaringan putus. Kunci yang sama berarti foto yang sama.
+        $kunci = Str::isUuid($r->kunci) ? $r->kunci : null;
+        if ($kunci && $ada = $a->photos()->where('client_key', $kunci)->first()) return view('naskah._foto', ['p' => $ada, 'ubah' => true]);
         abort_unless($a->editable(), 409, 'Naskah ini sudah terkunci.');
         $r->validate(['foto' => 'required|file|mimetypes:image/jpeg,image/png|max:15360'], ['foto.mimetypes' => 'Foto harus JPG atau PNG.', 'foto.max' => 'Ukuran foto paling besar 15 MB.', 'foto.uploaded' => 'Foto gagal diunggah. Ukuran paling besar 15 MB.']);
         abort_if($a->photos()->count() >= 10, 422, 'Paling banyak 10 foto per naskah.');
@@ -120,7 +123,7 @@ class NaskahController extends Controller
         $path = $f->storeAs($dir, $id.($info[2] === IMAGETYPE_PNG ? '.png' : '.jpg'));
         $t = Img::kecilkan(Storage::path($path), 1200);
         if ($t) Storage::put($thumb = "$dir/{$id}_kecil.jpg", $t);
-        $p = $a->photos()->create(['path' => $path, 'thumb' => $thumb ?? null, 'name' => mb_substr($f->getClientOriginalName(), 0, 200), 'width' => $info[0], 'height' => $info[1], 'photographer' => $r->user()->name]);
+        $p = $a->photos()->create(['client_key' => $kunci, 'path' => $path, 'thumb' => $thumb ?? null, 'name' => mb_substr($f->getClientOriginalName(), 0, 200), 'width' => $info[0], 'height' => $info[1], 'photographer' => $r->user()->name]);
 
         return view('naskah._foto', ['p' => $p, 'ubah' => true]);
     }
