@@ -14,10 +14,10 @@ class AplikasiController extends Controller
     {
         $u = $r->user();
         if (! $u) return response()->json(['masuk' => false])->header('Cache-Control', 'no-store');
-        $sejak = (int) $r->sejak;
+        $sejak = (int) $r->input("sejak", -1);
         $akhir = (int) $u->notifs()->max('id');
         // Pertama kali dipasang, notifikasi lama tidak dimunculkan semua.
-        $baru = $sejak > 0 ? $u->notifs()->where('id', '>', $sejak)->whereNull('read_at')->orderBy('id')->take(8)->get() : collect();
+        $baru = $sejak >= 0 ? $u->notifs()->where('id', '>', $sejak)->whereNull('read_at')->orderBy('id')->take(8)->get() : collect();
 
         return response()->json(['masuk' => true, 'akun' => $u->id, 'token' => csrf_token(), 'akhir' => $akhir,
             'notif' => $baru->map(fn ($n) => ['id' => $n->id, 'judul' => $n->title, 'isi' => $n->body, 'url' => $n->url ?: '/notifikasi'])])->header('Cache-Control', 'no-store');

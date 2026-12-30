@@ -36,11 +36,11 @@ object Notif {
     @Synchronized
     fun ambil(c: Context): Boolean {
         val p = c.getSharedPreferences("koben", Context.MODE_PRIVATE)
-        val k = Situs.keadaan(c, p.getLong("notif", 0)) ?: return false
+        val k = Situs.keadaan(c, p.getLong("notif", -1)) ?: return false
         if (!k.optBoolean("masuk")) return true
         // Ganti akun di ponsel yang sama: mulai dari awal supaya nomor notifikasinya cocok.
         if (p.getLong("akun", 0) != k.optLong("akun")) {
-            p.edit().putLong("akun", k.optLong("akun")).putLong("notif", maxOf(1, k.optLong("akhir"))).apply()
+            p.edit().putLong("akun", k.optLong("akun")).putLong("notif", k.optLong("akhir")).apply()
             return true
         }
         val d = k.optJSONArray("notif")
@@ -48,7 +48,7 @@ object Notif {
             val n = d!!.getJSONObject(i)
             tampil(c, n.optInt("id"), n.optString("judul"), n.optString("isi"), n.optString("url"))
         }
-        p.edit().putLong("notif", maxOf(1, k.optLong("akhir"))).apply()
+        p.edit().putLong("notif", k.optLong("akhir")).apply()
         return true
     }
 
