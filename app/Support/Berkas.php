@@ -82,7 +82,7 @@ class Berkas
     {
         $r = preg_replace('/[^A-Za-z0-9]+/', '-', str_replace('&', 'dan', $a->rubric->name));
 
-        $pos = $a->position ? array_search($a->position, array_keys(Article::POSISI)) + 1 .'-'.str_replace(' ', '-', $a->positionText()).'_' : '';
+        $pos = $a->positionText() ? $a->positionNo().'-'.str_replace(' ', '-', $a->positionText()).'_' : '';
 
         return sprintf('H%02d_%s%s_%s', $a->pageNo(), $pos, trim($r, '-'), Str::limit(Str::slug($a->title), 60, '') ?: 'naskah-'.$a->id);
     }

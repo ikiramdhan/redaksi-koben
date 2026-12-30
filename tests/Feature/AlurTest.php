@@ -16,6 +16,7 @@ use App\Support\Kehadiran;
 use App\Support\Pengingat;
 use App\Support\Performa;
 use App\Support\Setelan;
+use App\Support\Susunan;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
@@ -33,6 +34,7 @@ class AlurTest extends TestCase
     {
         parent::setUp();
         Setelan::lupa();
+        Susunan::lupa();
         Storage::fake('local');
         Http::fake(['kobennews.id/*' => Http::response('ok'), '*' => Http::response('', 201)]);
         Carbon::setTestNow('2026-12-29 10:00:00'); // Selasa
@@ -441,13 +443,47 @@ class AlurTest extends TestCase
         $this->assertSame([1, 'bawah', false], [$a->fresh()->pageNo(), $a->fresh()->position, $a->fresh()->reserve]);
     }
 
+    public function test_admin_mengatur_susunan_halaman(): void
+    {
+        $e = $this->edisi();
+        $u = $this->orang();
+        [$ed, $lay, $admin] = [$this->orang(['editor']), $this->orang(['layouter']), $this->orang(['admin'])];
+        $slot = fn ($hl, $s, $ki, $ka, $b) => ['slot' => ['hl' => $hl, 'second' => $s, 'kiri' => $ki, 'kanan' => $ka, 'bawah' => $b]];
+        [$a, $b] = [$this->setujui($ed, $this->kirimNaskah($u, 'Satu')), $this->setujui($ed, $this->kirimNaskah($u, 'Dua'))];
+        $this->actingAs($lay)->post("/layout/naskah/{$a->id}/pindah", ['page' => 5, 'position' => 'bawah']);
+        $this->post("/layout/naskah/{$b->id}/pindah", ['page' => 5, 'position' => 'kiri']);
+        $this->post('/admin/susunan', ['hal' => 5] + $slot(1, 1, 2, 1, 0))->assertForbidden();
+
+        // Dua kiri, tanpa bawah: naskah di bawah kehilangan posisi, yang di kiri tetap.
+        $this->actingAs($admin)->post('/admin/susunan', ['hal' => 5, 'juga' => [7]] + $slot(1, 1, 2, 1, 0))->assertRedirect('/admin/susunan?hal=5');
+        $this->assertNull($a->fresh()->position);
+        $this->assertSame('Kiri 1', $b->fresh()->positionText());
+        $this->assertSame(2, Susunan::jumlah($e->id, 7)['kiri']);
+        $this->assertSame(Susunan::BAWAAN, Susunan::jumlah($e->id, 6));
+
+        $this->actingAs($lay)->post("/layout/naskah/{$a->id}/pindah", ['page' => 5, 'position' => 'bawah'])->assertSessionHas('gagal');
+        $this->post("/layout/naskah/{$a->id}/pindah", ['page' => 5, 'position' => 'kiri2']);
+        $this->assertSame('Kiri 2', $a->fresh()->positionText());
+        $this->get('/layout?hal=5')->assertSee('2/5')->assertSee('Kiri 2');
+        $this->actingAs($ed)->put("/editor/{$b->id}", ['title' => 'Dua', 'body' => 'x', 'rubric_id' => $b->rubric_id, 'page' => 5, 'position' => 'bawah'])->assertSessionHasErrors('position');
+
+        // Batas dan halaman kosong ditolak. Edisi lama tetap memakai susunannya sendiri.
+        $this->actingAs($admin)->post('/admin/susunan', ['hal' => 5] + $slot(1, 1, 9, 1, 0))->assertSessionHasErrors('slot.kiri');
+        $this->post('/admin/susunan', ['hal' => 5] + $slot(0, 0, 0, 0, 0))->assertSessionHas('gagal');
+        $e->update(['status' => 'selesai']);
+        $baru = $this->edisi(47);
+        $this->assertSame(2, Susunan::jumlah($baru->id, 5)['kiri']);
+        $this->post('/admin/susunan', ['hal' => 5] + $slot(1, 0, 0, 0, 0));
+        $this->assertSame([2, 0], [Susunan::jumlah($e->id, 5)['kiri'], Susunan::jumlah($baru->id, 5)['kiri']]);
+    }
+
     public function test_semua_halaman_terbuka(): void
     {
         $this->seed(\Database\Seeders\ContohSeeder::class);
         $semua = User::factory()->create(['roles' => ['kontributor', 'editor', 'layouter', 'admin']]);
         $this->actingAs($semua);
         $id = Article::where('status', 'terkirim')->value('id');
-        foreach (['/', '/absen', '/absensi', '/naskah', '/link-berita', '/performa', '/notifikasi', '/editor', '/editor?status=semua', "/editor/$id", '/layout', '/admin', '/admin/akun', '/admin/akun/baru', '/admin/akun/'.$semua->id, '/admin/rubrik', '/admin/titik', '/admin/edisi', '/admin/absensi', '/admin/rekap', '/admin/pengaturan'] as $x) $this->get($x)->assertOk();
+        foreach (['/', '/absen', '/absensi', '/naskah', '/link-berita', '/performa', '/notifikasi', '/editor', '/editor?status=semua', "/editor/$id", '/layout', '/admin', '/admin/akun', '/admin/akun/baru', '/admin/akun/'.$semua->id, '/admin/rubrik', '/admin/susunan', '/admin/titik', '/admin/edisi', '/admin/absensi', '/admin/rekap', '/admin/pengaturan'] as $x) $this->get($x)->assertOk();
         $rina = User::where('name', 'Rina Amalia')->first();
         foreach ($rina->articles as $a) $this->actingAs($rina)->get('/naskah/'.$a->id)->assertOk();
     }

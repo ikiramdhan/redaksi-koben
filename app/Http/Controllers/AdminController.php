@@ -19,6 +19,7 @@ use App\Support\Notify;
 use App\Support\Pengingat;
 use App\Support\Performa;
 use App\Support\Setelan;
+use App\Support\Susunan;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -101,6 +102,49 @@ class AdminController extends Controller
     }
 
     // Rubrik
+
+    public function susunan(Request $r)
+    {
+        $e = Edition::current();
+        $isi = Article::terisi($e?->id);
+        $rubrik = Rubric::where('active', true)->orderBy('page_from')->get();
+        $hal = [];
+        for ($i = 1; $i <= 12; $i++) $hal[$i] = ['susun' => Susunan::jumlah($e?->id, $i), 'naskah' => $isi[$i] ?? collect(), 'rubrik' => $rubrik->first(fn ($x) => $x->page_from <= $i && $x->page_to >= $i)?->name ?? '–'];
+
+        return view('admin.susunan', ['e' => $e, 'hal' => $hal, 'pilih' => max(1, min(12, (int) ($r->hal ?: 1)))]);
+    }
+
+    public function simpanSusunan(Request $r)
+    {
+        $aturan = ['hal' => 'required|integer|between:1,12', 'juga' => 'array', 'juga.*' => 'integer|between:1,12', 'slot' => 'required|array'];
+        foreach (Susunan::JENIS as $k => [, $maks]) $aturan['slot.'.$k] = 'required|integer|between:0,'.$maks;
+        $d = $r->validate($aturan);
+        $e = Edition::current();
+        abort_unless($e, 422, 'Belum ada edisi yang dibuka.');
+        $jumlah = array_map('intval', array_intersect_key($d['slot'], Susunan::JENIS));
+        abort_if(array_sum($jumlah) < 1, 422, 'Halaman paling sedikit punya satu posisi.');
+        $hal = collect($d['juga'] ?? [])->push($d['hal'])->map(fn ($x) => (int) $x)->unique()->sort()->values();
+        $selesai = $e->pages()->where('status', 'selesai')->whereIn('page', $hal)->pluck('page');
+        abort_if($selesai->isNotEmpty(), 422, 'Halaman '.$selesai->join(', ').' sudah selesai dilayout. Buka kembali dulu di papan layout.');
+        $nama = Susunan::nama($jumlah);
+        $isi = Article::terisi($e->id);
+        $lepas = 0;
+
+        DB::transaction(function () use ($hal, $e, $jumlah, $nama, $isi, &$lepas) {
+            foreach ($hal as $h) {
+                $lama = Susunan::jumlah($e->id, $h);
+                Susunan::simpan($e->id, $h, $jumlah);
+                AuditLog::catat('Mengubah susunan halaman '.$h, $lama, $jumlah);
+                foreach (($isi[$h] ?? collect())->filter(fn ($a) => ! isset($nama[$a->position])) as $a) {
+                    $a->update(['position' => null]);
+                    $a->log('Posisinya dihapus karena susunan halaman '.$h.' berubah');
+                    $lepas++;
+                }
+            }
+        });
+
+        return redirect('/admin/susunan?hal='.$d['hal'])->with('ok', 'Susunan halaman '.$hal->join(', ').' tersimpan.'.($lepas ? ' '.$lepas.' naskah perlu dipilihkan posisi lagi.' : ''));
+    }
 
     public function rubrik() { return view('admin.rubrik', ['daftar' => Rubric::with('users')->orderBy('page_from')->get()]); }
 

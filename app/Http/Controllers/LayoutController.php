@@ -8,8 +8,8 @@ use App\Models\Rubric;
 use App\Support\Berkas;
 use App\Support\Edisi;
 use App\Support\Notify;
+use App\Support\Susunan;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 
 class LayoutController extends Controller
 {
@@ -30,8 +30,7 @@ class LayoutController extends Controller
     {
         $e = $r->filled('edisi') ? Edition::where('number', (int) $r->edisi)->firstOrFail() : Edition::current();
         if (! $e) return view('layout.index', ['e' => null]);
-        $urut = array_flip(array_keys(Article::POSISI));
-        $semua = $this->naskah($e)->sortBy(fn ($a) => $urut[$a->position] ?? 9)->values();
+        $semua = $this->naskah($e)->sortBy(fn ($a) => $a->positionNo())->values();
         $utama = $semua->where('reserve', false)->groupBy(fn ($a) => $a->pageNo());
         $baris = $e->pages()->get()->keyBy('page');
         $rubrik = Rubric::orderBy('page_from')->get();
@@ -40,7 +39,7 @@ class LayoutController extends Controller
             $n = $utama[$i] ?? collect();
             $hal[$i] = [
                 'rubrik' => $rubrik->first(fn ($x) => $x->active && $x->page_from <= $i && $x->page_to >= $i)?->name ?? '–',
-                'naskah' => $n, 'status' => $baris[$i]->status ?? ($n->isNotEmpty() ? 'siap' : 'kosong'),
+                'susun' => Susunan::jumlah($e->id, $i), 'naskah' => $n, 'status' => $baris[$i]->status ?? ($n->isNotEmpty() ? 'siap' : 'kosong'),
             ];
         }
 
@@ -73,7 +72,7 @@ class LayoutController extends Controller
 
     public function pindah(Request $r, Article $a)
     {
-        $d = $r->validate(['page' => 'required|integer|between:1,12', 'position' => ['nullable', Rule::in(array_keys(Article::POSISI))]]);
+        $d = $r->validate(['page' => 'required|integer|between:1,12', 'position' => 'nullable|string|max:10']);
         $e = $this->buka();
         abort_unless($a->edition_id === $e->id && in_array($a->status, ['siap', 'dilayout'], true), 409, 'Naskah ini tidak bisa dipindah.');
         $st = $e->pages()->where('page', $d['page'])->value('status');
@@ -110,7 +109,7 @@ class LayoutController extends Controller
         else $n = $n->where('reserve', false);
         if ($n->isEmpty()) return back()->with('gagal', 'Belum ada naskah yang bisa diunduh.');
         @set_time_limit(300);
-        $f = Berkas::paket($n->sortBy(fn ($a) => $a->pageNo() * 10 + (array_search($a->position, array_keys(Article::POSISI)) ?: 0)));
+        $f = Berkas::paket($n->sortBy(fn ($a) => $a->pageNo() * 100 + $a->positionNo()));
         if ($r->user()->has('layouter', 'admin')) Article::whereIn('id', $n->pluck('id'))->update(['downloaded_at' => now()]);
         $nama = 'Koben-Edisi-'.$e->number.($r->filled('hal') ? sprintf('-H%02d', $r->hal) : '').($r->filled('naskah') ? '-'.$n->first()->id : '').'.zip';
 

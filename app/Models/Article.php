@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Susunan;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
@@ -13,9 +14,6 @@ class Article extends Model
     ];
 
     public const DISETUJUI = ['siap', 'dilayout', 'selesai'];
-
-    /** Letak naskah di satu halaman, sesuai urutan pentingnya. Satu posisi untuk satu naskah. */
-    public const POSISI = ['hl' => 'HL', 'second' => 'Second HL', 'kiri' => 'Kiri', 'kanan' => 'Kanan', 'bawah' => 'Bawah'];
 
     protected $guarded = ['id'];
 
@@ -47,7 +45,15 @@ class Article extends Model
 
     public function pageNo(): ?int { return $this->page ?: $this->rubric?->page_from; }
 
-    public function positionText(): ?string { return self::POSISI[$this->position] ?? null; }
+    public function positionText(): ?string { return $this->position ? Susunan::posisi($this->edition_id, $this->pageNo())[$this->position] ?? null : null; }
+
+    /** Urutan pentingnya di halaman, mulai dari 1. Yang belum punya posisi paling akhir. */
+    public function positionNo(): int
+    {
+        $i = array_search($this->position, array_keys(Susunan::posisi($this->edition_id, $this->pageNo())), true);
+
+        return $i === false ? 99 : $i + 1;
+    }
 
     /** Misalnya "halaman 5, HL". */
     public function placeText(): string { return 'halaman '.$this->pageNo().($this->position ? ', '.$this->positionText() : ''); }
@@ -63,12 +69,14 @@ class Article extends Model
     /** Menempati posisi. Kalau sudah terisi, naskah lama bertukar tempat atau menjadi belum punya posisi. */
     public function tempati(int $hal, ?string $posisi): ?Article
     {
+        $nama = Susunan::posisi($this->edition_id, $hal);
+        abort_if($posisi && ! isset($nama[$posisi]), 422, 'Posisi itu tidak ada di halaman '.$hal.'.');
         $asal = $this->pageNo() === $hal && ! $this->reserve ? $this->position : null;
         $lama = $posisi ? (self::terisi($this->edition_id, $this->id)[$hal] ?? collect())->firstWhere('position', $posisi) : null;
-        abort_if($lama?->status === 'selesai', 422, 'Posisi '.self::POSISI[$posisi ?? 'hl'].' di halaman '.$hal.' sudah selesai dilayout.');
+        abort_if($lama?->status === 'selesai', 422, 'Posisi '.($nama[$posisi] ?? '').' di halaman '.$hal.' sudah selesai dilayout.');
         if ($lama) {
             $lama->update(['position' => $asal]);
-            $lama->log($asal ? 'Bertukar posisi ke '.self::POSISI[$asal] : 'Posisinya dipakai naskah lain');
+            $lama->log($asal ? 'Bertukar posisi ke '.$nama[$asal] : 'Posisinya dipakai naskah lain');
         }
         $this->update(['page' => $hal, 'position' => $posisi]);
 

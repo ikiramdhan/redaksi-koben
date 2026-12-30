@@ -83,6 +83,8 @@ Route::middleware('auth')->group(function () {
         Route::post('/akun', [AdminController::class, 'simpanAkun']);
         Route::put('/akun/{u}', [AdminController::class, 'simpanAkun']);
         Route::post('/akun/{u}/tautan', [AdminController::class, 'tautan']);
+        Route::get('/susunan', [AdminController::class, 'susunan']);
+        Route::post('/susunan', [AdminController::class, 'simpanSusunan']);
         Route::get('/rubrik', [AdminController::class, 'rubrik']);
         Route::post('/rubrik', [AdminController::class, 'simpanRubrik']);
         Route::put('/rubrik/{x}', [AdminController::class, 'simpanRubrik']);

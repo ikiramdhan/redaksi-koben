@@ -5,11 +5,12 @@
 
   // Pilihan halaman mengikuti rubrik; posisi yang sudah terisi disebut naskahnya.
   if ($('position')) {
-    const terisi = JSON.parse(f.dataset.terisi), hal = $('page'), pos = $('position'), awal = hal.value, nama = {};
-    [...pos.options].forEach(o => { nama[o.value] = o.textContent; });
+    const terisi = JSON.parse(f.dataset.terisi), hal = $('page'), pos = $('position'), awal = hal.value, susunan = JSON.parse(f.dataset.susunan);
     const isiPosisi = () => {
       const t = terisi[hal.value] || {};
-      [...pos.options].forEach(o => { o.textContent = nama[o.value] + (t[o.value] ? ' (terisi)' : ''); });
+      const lama = pos.value, ada = susunan[hal.value];
+      pos.replaceChildren(new Option('Pilih posisi', ''), ...Object.entries(ada).map(([v, n]) => new Option(n + (t[v] ? ' (terisi)' : ''), v)));
+      pos.value = ada[lama] ? lama : '';
       const k = $('ket-posisi'), j = t[pos.value];
       k.hidden = !j; k.textContent = j ? 'Posisi ini dipakai "' + j + '". Kalau disimpan, keduanya bertukar tempat.' : '';
     };

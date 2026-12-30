@@ -174,16 +174,20 @@ tr:last-child td{border-bottom:0}th:first-child,td:first-child{padding-left:0}th
 .ejaan .lain{min-height:44px;padding:6px 8px;border:0;background:none;color:var(--redup);font-weight:600;font-size:14px;cursor:pointer}.ejaan .lain:hover{text-decoration:underline}
 
 /* Papan layout */
-.papan{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(148px,1fr))}
+.papan{display:grid;align-content:start;gap:12px;grid-template-columns:repeat(auto-fill,minmax(148px,1fr))}
 .lembar{background:#fff;border-radius:20px;padding:14px;color:inherit;font-weight:500;border:2px solid transparent}.lembar:hover{text-decoration:none;border-color:var(--b1)}.lembar[aria-current]{border-color:var(--biru)}
-/* Denah halaman: letak HL, Second HL, Kiri, Kanan, dan Bawah. */
-.denah{height:112px;display:grid;gap:4px;margin-bottom:10px;grid-template:"hl hl" 2.2fr "second second" 1.3fr "kiri kanan" 1.6fr "bawah bawah" 1fr/1fr 1fr}
-.denah>div{border-radius:6px;border:1.5px dashed #B7C6E0;min-width:0}.d-hl{grid-area:hl}.d-second{grid-area:second}.d-kiri{grid-area:kiri}.d-kanan{grid-area:kanan}.d-bawah{grid-area:bawah}
-.denah>.isi-ada{border:0;background:#9BBFF6}.denah.dilayout>.isi-ada{background:var(--kuning)}.denah.selesai>.isi-ada{background:var(--tinta)}
-.denah.rinci{height:auto;gap:7px;margin:0;grid-template:"hl hl" minmax(84px,auto) "second second" minmax(62px,auto) "kiri kanan" minmax(78px,auto) "bawah bawah" minmax(56px,auto)/1fr 1fr}
-.denah.rinci>div{border-radius:13px;padding:9px 12px;font-size:13px;line-height:18px;color:var(--redup)}.denah.rinci b{display:block;font-size:12px;color:var(--redup)}
+/* Denah halaman. Jumlah posisinya diatur admin di Susunan halaman. */
+.denah{height:112px;display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
+.denah .b{display:flex;gap:4px;flex:1 1 0;min-height:0}.denah .k{display:flex;gap:4px;flex:1;min-width:0}.denah .tegak{flex-direction:column}
+.denah .s{flex:1 1 0;min-width:0;min-height:0;border-radius:6px;border:1.5px dashed #B7C6E0}
+.denah .isi-ada{border:0;background:#9BBFF6}.denah.dilayout .isi-ada{background:var(--kuning)}.denah.selesai .isi-ada{background:var(--tinta)}
+.denah.rinci{height:auto;gap:7px;margin:0}.denah.rinci .b,.denah.rinci .k{gap:7px;flex-basis:auto}.denah.rinci .tegak{flex-basis:0}
+.denah.rinci .s{border-radius:13px;padding:9px 12px;font-size:13px;line-height:18px;color:var(--redup);min-height:58px}.denah.rinci .tegak .s{flex-basis:auto}.denah.rinci .b-hl .s{min-height:84px}.denah.rinci b{display:block;font-size:12px;color:var(--redup)}
 .denah.rinci span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;overflow-wrap:anywhere}
-.denah.rinci>.isi-ada{background:var(--b1);color:var(--tinta);font-weight:700}.denah.rinci.dilayout>.isi-ada{background:var(--k1)}.denah.rinci.selesai>.isi-ada{background:var(--tinta);color:#fff}.denah.rinci.selesai>.isi-ada b{color:#C9D6EE}
+.denah.rinci .isi-ada{background:var(--b1);color:var(--tinta);font-weight:700}.denah.rinci.dilayout .isi-ada{background:var(--k1)}.denah.rinci.selesai .isi-ada{background:var(--tinta);color:#fff}.denah.rinci.selesai .isi-ada b{color:#C9D6EE}
+.hitung{display:flex;align-items:center;gap:6px}.hitung button{width:44px;height:44px;border:0;border-radius:14px;background:var(--b1);font-size:22px;font-weight:700;cursor:pointer}.hitung button:disabled{opacity:.4;cursor:default}
+.hitung input{width:44px;height:44px;border:0;background:none;text-align:center;font-weight:800;font-size:18px;-moz-appearance:textfield;appearance:textfield}.hitung input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.nomor{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.nomor label{margin:0;position:relative}.nomor input{position:absolute;opacity:0;inset:0;margin:0;width:100%;height:100%;cursor:pointer}.nomor span{display:grid;place-items:center;width:44px;height:44px;border-radius:13px;background:var(--latar);font-weight:700}.nomor :checked+span{background:var(--biru);color:#fff}.nomor :focus-visible+span{outline:3px solid var(--kuning)}
 .warna-biru{color:var(--biru-tua)}.tempat{display:grid;gap:10px;grid-template-columns:minmax(92px,1fr) 2fr}
 
 /* Halaman depan */

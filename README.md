@@ -72,4 +72,4 @@ Kunci tanda tangan tidak boleh masuk repo. Kalau hilang, versi baru tidak bisa d
 
 ## Posisi naskah
 
-Tiap halaman punya lima posisi: HL, Second HL, Kiri, Kanan, dan Bawah (`Article::POSISI`). Editor memilihnya saat memeriksa, layouter bisa mengubahnya di papan layout. Satu posisi untuk satu naskah; kalau sudah terisi, keduanya bertukar tempat.
+Bawaannya tiap halaman punya lima posisi: HL, Second HL, Kiri, Kanan, dan Bawah. Admin mengatur jumlahnya per halaman di `/admin/susunan` (`App\\Support\\Susunan`), berlaku mulai edisi yang terbuka. Editor memilihnya saat memeriksa, layouter bisa mengubahnya di papan layout. Satu posisi untuk satu naskah; kalau sudah terisi, keduanya bertukar tempat.

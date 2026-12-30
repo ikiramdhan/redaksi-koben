@@ -7,9 +7,10 @@ use App\Models\Edition;
 use App\Models\Rubric;
 use App\Models\User;
 use App\Support\Notify;
+use App\Support\Susunan;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class EditorController extends Controller
 {
@@ -41,7 +42,7 @@ class EditorController extends Controller
         }
         $a->load('photos', 'events.user', 'versions', 'user', 'rubric', 'editor', 'edition');
 
-        return view('editor.buka', ['a' => $a, 'terisi' => Article::terisi($a->edition_id, $a->id)->map(fn ($n) => $n->pluck('title', 'position')), 'asli' => $a->original(), 'kamus' => DB::table('kamus')->orderBy('kata')->pluck('kata'), 'rubrik' => Rubric::where('active', true)->orWhere('id', $a->rubric_id)->orderBy('page_from')->get()]);
+        return view('editor.buka', ['a' => $a, 'susunan' => collect(range(1, 12))->mapWithKeys(fn ($h) => [$h => Susunan::posisi($a->edition_id, $h)]), 'terisi' => Article::terisi($a->edition_id, $a->id)->map(fn ($n) => $n->pluck('title', 'position')), 'asli' => $a->original(), 'kamus' => DB::table('kamus')->orderBy('kata')->pluck('kata'), 'rubrik' => Rubric::where('active', true)->orWhere('id', $a->rubric_id)->orderBy('page_from')->get()]);
     }
 
     public function ambil(Request $r, Article $a)
@@ -59,7 +60,7 @@ class EditorController extends Controller
         abort_if($a->status === 'diperiksa' && $a->editor_id && $a->editor_id !== $r->user()->id, 409, 'Naskah ini sedang diperiksa '.$a->editor?->name.'.');
         $d = $r->validate(['title' => 'required|string|max:200', 'body' => 'required|string|max:60000', 'rubric_id' => 'required|exists:rubrics,id']);
         // Simpan otomatis tidak mengirim halaman dan posisi, jadi keduanya hanya diubah kalau ada di kiriman.
-        $tempat = $r->validate(['page' => 'nullable|integer|between:1,12', 'position' => ['nullable', Rule::in(array_keys(Article::POSISI))]]);
+        $tempat = $r->validate(['page' => 'nullable|integer|between:1,12', 'position' => 'nullable|string|max:10']);
         $d['body'] = str_replace("\r\n", "\n", $d['body']);
         $a->fill($d);
         $isi = $a->isDirty('title') || str_replace("\r\n", "\n", (string) $a->getOriginal('body')) !== $d['body'];
@@ -70,6 +71,7 @@ class EditorController extends Controller
             $rb = Rubric::find($a->rubric_id);
             $hal = (int) ($tempat['page'] ?? 0);
             if ($hal !== $a->page && ($hal < $rb->page_from || $hal > $rb->page_to)) $hal = $a->page ?: $rb->page_from;
+            if ($tempat['position'] && ! isset(Susunan::posisi($a->edition_id, $hal)[$tempat['position']])) throw ValidationException::withMessages(['position' => 'Susunan halaman '.$hal.' sudah berubah. Pilih posisinya lagi.']);
             if ($hal !== $a->setRelation('rubric', $rb)->pageNo() || $tempat['position'] !== $a->position) {
                 $a->tempati($hal, $tempat['position']);
                 $a->log('Menempatkan di '.$a->placeText());
