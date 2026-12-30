@@ -49,6 +49,7 @@ class MainActivity : Activity() {
     private lateinit var luring: View
     private lateinit var judulGalat: TextView
     private var galat = false
+    private var cekNotif = 0L
     private var pilih: ValueCallback<Array<Uri>>? = null
     private var artikelFoto: String? = null
     private var izinKamera: PermissionRequest? = null
@@ -251,6 +252,12 @@ class MainActivity : Activity() {
             CookieManager.getInstance().flush()
             val p = getSharedPreferences("koben", MODE_PRIVATE)
             val masuk = Uri.parse(url ?: "").path.let { it != null && it != "/masuk" && !it.startsWith("/sandi") && it != "/lupa-sandi" }
+            // Begitu login, catat notifikasi terakhir supaya yang datang sesudahnya tidak terlewat.
+            val kini = android.os.SystemClock.elapsedRealtime()
+            if (!masuk) cekNotif = 0 else if (!galat && (cekNotif == 0L || kini - cekNotif > 60000)) {
+                cekNotif = kini
+                thread { try { Notif.ambil(applicationContext) } catch (e: Exception) { /* dicoba lagi oleh tugas berkala */ } }
+            }
             if (!galat && masuk && Build.VERSION.SDK_INT >= 33 && !p.getBoolean("tanyaNotif", false)) {
                 p.edit().putBoolean("tanyaNotif", true).apply()
                 requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTIF)
