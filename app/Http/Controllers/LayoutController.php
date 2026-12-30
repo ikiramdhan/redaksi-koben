@@ -37,9 +37,11 @@ class LayoutController extends Controller
         $hal = [];
         for ($i = 1; $i <= 12; $i++) {
             $n = $utama[$i] ?? collect();
+            $st = $baris[$i]->status ?? ($n->isNotEmpty() ? 'siap' : 'kosong');
+            if ($st !== 'selesai' && $n->whereNotNull('cut_at')->isNotEmpty()) $st = 'pangkas';
             $hal[$i] = [
                 'rubrik' => $rubrik->first(fn ($x) => $x->active && $x->page_from <= $i && $x->page_to >= $i)?->name ?? '–',
-                'susun' => Susunan::jumlah($e->id, $i), 'naskah' => $n, 'status' => $baris[$i]->status ?? ($n->isNotEmpty() ? 'siap' : 'kosong'),
+                'susun' => Susunan::jumlah($e->id, $i), 'naskah' => $n, 'status' => $st,
             ];
         }
 
@@ -68,6 +70,41 @@ class LayoutController extends Controller
         }
 
         return redirect('/layout?hal='.$hal)->with('ok', 'Halaman '.$hal.['mulai' => ' mulai dilayout.', 'selesai' => ' selesai.', 'buka' => ' dibuka kembali.'][$aksi]);
+    }
+
+    /** Layoutnya sudah jadi, tapi ada naskah yang melebihi kolom. Editor yang memotong. */
+    public function potong(Request $r, int $hal)
+    {
+        abort_unless($hal >= 1 && $hal <= 12, 404);
+        $d = $r->validate(['naskah' => 'required|array', 'naskah.*' => 'integer', 'kata' => 'array', 'kata.*' => 'nullable|integer|between:1,5000'], ['naskah.required' => 'Pilih naskah yang melebihi kolom.', 'kata.*' => 'Isi jumlah kata dengan angka 1 sampai 5000.']);
+        $e = $this->buka();
+        $p = $e->pages()->firstOrNew(['page' => $hal]);
+        abort_if($p->status === 'selesai', 422, 'Halaman '.$hal.' sudah selesai. Buka kembali dulu.');
+        $semua = $this->naskah($e)->where('reserve', false)->filter(fn ($a) => $a->pageNo() === $hal);
+        $pilih = $semua->whereIn('id', $d['naskah']);
+        abort_if($pilih->isEmpty(), 422, 'Naskah itu tidak ada di halaman '.$hal.'.');
+
+        $p->fill(['status' => 'dilayout', 'user_id' => $r->user()->id, 'finished_at' => null])->save();
+        foreach ($semua as $a) $a->update(['status' => 'dilayout', 'page' => $hal]);
+        foreach ($pilih as $a) {
+            $k = isset($d['kata'][$a->id]) ? (int) $d['kata'][$a->id] : null;
+            $a->update(['cut_at' => now(), 'cut_words' => $k, 'cut_from' => $a->words(), 'cut_by' => $r->user()->id]);
+            $lebih = $k ? 'Lebih sekitar '.$k.' kata' : 'Melebihi kolom';
+            $a->log('Minta naskah dipotong', $lebih);
+            $isi = $a->title.'. '.$lebih.' di '.$a->placeText().'.';
+            $a->editor?->active ? Notify::kirim($a->editor, 'Naskah perlu dipotong', $isi, '/editor/'.$a->id) : Notify::peran('editor', 'Naskah perlu dipotong', $isi, '/editor/'.$a->id);
+        }
+
+        return redirect('/layout?hal='.$hal)->with('ok', 'Halaman '.$hal.' siap potong. Editor sudah diberi tahu.');
+    }
+
+    public function batalPotong(Article $a)
+    {
+        abort_unless($a->cut_at, 409, 'Naskah ini tidak sedang menunggu dipotong.');
+        $a->update(['cut_at' => null, 'cut_words' => null, 'cut_from' => null, 'cut_by' => null]);
+        $a->log('Permintaan potong dibatalkan');
+
+        return redirect('/layout?hal='.$a->pageNo())->with('ok', 'Permintaan potong dibatalkan.');
     }
 
     public function pindah(Request $r, Article $a)

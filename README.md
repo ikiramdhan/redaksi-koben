@@ -73,3 +73,7 @@ Kunci tanda tangan tidak boleh masuk repo. Kalau hilang, versi baru tidak bisa d
 ## Posisi naskah
 
 Bawaannya tiap halaman punya lima posisi: HL, Second HL, Kiri, Kanan, dan Bawah. Admin mengatur jumlahnya per halaman di `/admin/susunan` (`App\\Support\\Susunan`), berlaku mulai edisi yang terbuka. Editor memilihnya saat memeriksa, layouter bisa mengubahnya di papan layout. Satu posisi untuk satu naskah; kalau sudah terisi, keduanya bertukar tempat.
+
+## Siap potong
+
+Layouter menandai naskah yang melebihi kolom lewat "Layout jadi, siap potong". Editor memotongnya di halaman koreksi, lalu "Selesai dipotong" memberi tahu layouter. Status "Siap potong" halaman dihitung dari `articles.cut_at`.

@@ -18,7 +18,8 @@ class EditorController extends Controller
     {
         $q = Article::with('user', 'rubric', 'editor', 'edition')->whereNotNull('first_submitted_at');
         $st = $r->status ?? 'antre';
-        if ($st === 'antre') $q->whereIn('status', ['terkirim', 'diperiksa']);
+        if ($st === 'antre') $q->where(fn ($w) => $w->whereIn('status', ['terkirim', 'diperiksa'])->orWhereNotNull('cut_at'));
+        elseif ($st === 'potong') $q->whereNotNull('cut_at');
         elseif ($st === 'cadangan') $q->where('reserve', true)->whereNotIn('status', ['selesai', 'ditolak']);
         elseif (isset(Article::STATUS[$st])) $q->where('status', $st);
         if ($r->filled('rubrik')) $q->where('rubric_id', (int) $r->rubrik);
@@ -26,7 +27,7 @@ class EditorController extends Controller
         if ($r->filled('edisi')) $q->where('edition_id', (int) $r->edisi);
 
         return view('editor.index', [
-            'daftar' => $q->orderByRaw("case status when 'terkirim' then 0 when 'diperiksa' then 1 else 2 end")->orderByDesc('submitted_at')->paginate(30)->withQueryString(),
+            'daftar' => $q->orderByRaw('cut_at is null')->orderByRaw("case status when 'terkirim' then 0 when 'diperiksa' then 1 else 2 end")->orderByDesc('submitted_at')->paginate(30)->withQueryString(),
             'st' => $st, 'edisi' => Edition::current(), 'semuaEdisi' => Edition::orderByDesc('number')->take(30)->get(),
             'rubrik' => Rubric::orderBy('page_from')->get(), 'orang' => User::whereJsonContains('roles', 'kontributor')->orderBy('name')->get(),
         ]);
@@ -91,6 +92,23 @@ class EditorController extends Controller
         }
 
         return $r->expectsJson() ? response()->json(['ok' => true, 'jam' => now()->format('H.i')]) : back()->with('ok', 'Koreksi tersimpan.');
+    }
+
+    public function dipotong(Request $r, Article $a)
+    {
+        abort_unless($a->cut_at, 409, 'Naskah ini tidak sedang menunggu dipotong.');
+        [$dari, $minta] = [$a->cut_from, User::find($a->cut_by)];
+        $baru = Article::countWords($r->input('body'));
+        if ($baru >= $dari) throw ValidationException::withMessages(['body' => 'Naskahnya belum lebih pendek. Potong dulu, atau minta layouter membatalkan permintaannya.']);
+        $this->tulis($r, $a);
+        $a->versions()->create(['user_id' => $r->user()->id, 'kind' => 'koreksi', 'title' => $a->title, 'body' => $a->body]);
+        $a->update(['cut_at' => null, 'cut_words' => null, 'cut_from' => null, 'cut_by' => null]);
+        $a->log('Memotong naskah', 'Dari '.$dari.' menjadi '.$baru.' kata');
+        $isi = $a->title.' sekarang '.$baru.' kata, berkurang '.($dari - $baru).'. Unduh ulang paketnya.';
+        $url = '/layout?hal='.$a->pageNo();
+        $minta?->active ? Notify::kirim($minta, 'Naskah sudah dipotong', $isi, $url) : Notify::peran('layouter', 'Naskah sudah dipotong', $isi, $url, $r->user()->id);
+
+        return redirect('/editor')->with('ok', 'Naskah sudah dipotong. Layouter diberi tahu.');
     }
 
     public function putuskan(Request $r, Article $a)

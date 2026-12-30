@@ -61,6 +61,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/{a}', [EditorController::class, 'buka'])->whereNumber('a');
         Route::put('/{a}', [EditorController::class, 'simpan']);
         Route::match(['post', 'put'], '/{a}/putuskan', [EditorController::class, 'putuskan']);
+        Route::match(['post', 'put'], '/{a}/dipotong', [EditorController::class, 'dipotong']);
         Route::post('/{a}/ambil', [EditorController::class, 'ambil']);
         Route::post('/{a}/cadangan', [EditorController::class, 'cadangan']);
     });
@@ -69,6 +70,8 @@ Route::middleware('auth')->group(function () {
     Route::middleware('peran:layouter,admin')->prefix('layout')->group(function () {
         Route::get('/', [LayoutController::class, 'index']);
         Route::post('/halaman/{hal}', [LayoutController::class, 'halaman'])->whereNumber('hal');
+        Route::post('/halaman/{hal}/potong', [LayoutController::class, 'potong'])->whereNumber('hal');
+        Route::post('/naskah/{a}/batal-potong', [LayoutController::class, 'batalPotong']);
         Route::post('/naskah/{a}/pindah', [LayoutController::class, 'pindah']);
         Route::post('/naskah/{a}/kembalikan', [LayoutController::class, 'kembalikan']);
         Route::post('/selesaikan', [LayoutController::class, 'selesaikan']);

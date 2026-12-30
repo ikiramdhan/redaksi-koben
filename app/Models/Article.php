@@ -19,8 +19,18 @@ class Article extends Model
 
     protected $casts = [
         'reserve' => 'boolean', 'late' => 'boolean', 'first_submitted_at' => 'datetime', 'submitted_at' => 'datetime',
-        'approved_at' => 'datetime', 'content_changed_at' => 'datetime', 'downloaded_at' => 'datetime', 'news_at' => 'datetime',
+        'approved_at' => 'datetime', 'content_changed_at' => 'datetime', 'downloaded_at' => 'datetime', 'news_at' => 'datetime', 'cut_at' => 'datetime',
     ];
+
+    protected static function booted(): void
+    {
+        // Permintaan potong gugur kalau naskahnya selesai, dikembalikan, disimpan, atau pindah halaman.
+        static::saving(function (self $a) {
+            if (! $a->cut_at) return;
+            $pindah = $a->isDirty(['page', 'rubric_id']) && ! $a->isDirty('cut_at');
+            if ($pindah || $a->reserve || ! in_array($a->status, ['siap', 'dilayout'], true)) $a->fill(['cut_at' => null, 'cut_words' => null, 'cut_from' => null, 'cut_by' => null]);
+        });
+    }
 
     public function user() { return $this->belongsTo(User::class); }
     public function rubric() { return $this->belongsTo(Rubric::class); }

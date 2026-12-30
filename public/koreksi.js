@@ -1,6 +1,13 @@
 (() => {
   const f = document.getElementById('koreksi'), $ = i => document.getElementById(i);
-  const hitung = () => $('kata').textContent = (f.body.value.trim().match(/\S+/g) || []).length + ' kata';
+  const potong = $('potong');
+  const hitung = () => {
+    const n = (f.body.value.trim().match(/\S+/g) || []).length;
+    $('kata').textContent = n + ' kata';
+    if (!potong) return;
+    const kurang = potong.dataset.dari - n, perlu = +potong.dataset.lebih;
+    $('potong-ket').textContent = kurang <= 0 ? 'Di layout, isinya melebihi kolom.' : 'Sudah berkurang ' + kurang + (perlu ? ' dari ' + perlu : '') + ' kata' + (perlu && kurang >= perlu ? ', sudah cukup.' : '.');
+  };
   hitung();
 
   // Pilihan halaman mengikuti rubrik; posisi yang sudah terisi disebut naskahnya.

@@ -477,6 +477,43 @@ class AlurTest extends TestCase
         $this->assertSame([2, 0], [Susunan::jumlah($e->id, 5)['kiri'], Susunan::jumlah($baru->id, 5)['kiri']]);
     }
 
+    public function test_halaman_siap_potong(): void
+    {
+        $e = $this->edisi();
+        $u = $this->orang();
+        [$ed, $lay] = [$this->orang(['editor']), $this->orang(['layouter'])];
+        [$a, $b] = [$this->setujui($ed, $this->kirimNaskah($u, 'Panjang')), $this->setujui($ed, $this->kirimNaskah($u, 'Pas'))];
+        $isi = fn ($t) => ['title' => 'Panjang', 'body' => $t, 'rubric_id' => $a->rubric_id];
+
+        $this->actingAs($ed)->post('/layout/halaman/5/potong', ['naskah' => [$a->id]])->assertForbidden();
+        $this->actingAs($lay)->post('/layout/halaman/5/potong', [])->assertSessionHasErrors('naskah');
+        $this->post('/layout/halaman/5/potong', ['naskah' => [$a->id], 'kata' => [$a->id => 2]])->assertRedirect('/layout?hal=5');
+        $this->assertNotNull($a->fresh()->cut_at);
+        $this->assertNull($b->fresh()->cut_at);
+        $this->assertSame('dilayout', $b->fresh()->status);
+        $this->assertSame('Naskah perlu dipotong', $ed->notifs()->latest('id')->value('title'));
+        $this->get('/layout?hal=5')->assertSee('Siap potong')->assertSee('lebih 2 kata');
+
+        // Editor memotong: harus benar-benar lebih pendek, lalu layouter yang meminta diberi tahu.
+        $this->actingAs($ed)->get('/editor')->assertSee('Perlu dipotong')->assertSee('Panjang');
+        $this->get("/editor/{$a->id}")->assertSee('Selesai dipotong');
+        $this->put("/editor/{$a->id}/dipotong", $isi($a->body.' Tambah.'))->assertSessionHasErrors('body');
+        $this->put("/editor/{$a->id}/dipotong", $isi('Paragraf satu.'))->assertRedirect('/editor');
+        $this->assertNull($a->fresh()->cut_at);
+        $this->assertSame('Naskah sudah dipotong', $lay->notifs()->latest('id')->value('title'));
+        $this->get('/editor')->assertDontSee('Panjang');
+
+        // Batal, pindah halaman, dan selesai menggugurkan permintaan.
+        $minta = fn () => $this->actingAs($lay)->post('/layout/halaman/5/potong', ['naskah' => [$a->id]]);
+        $minta(); $this->post("/layout/naskah/{$a->id}/batal-potong"); $this->assertNull($a->fresh()->cut_at);
+        $minta(); $this->post("/layout/naskah/{$a->id}/pindah", ['page' => 5, 'position' => 'hl']); $this->assertNotNull($a->fresh()->cut_at);
+        $this->post('/layout/halaman/5', ['aksi' => 'selesai']);
+        $this->assertSame([null, 'selesai'], [$a->fresh()->cut_at, $a->fresh()->status]);
+        $minta()->assertSessionHas('gagal');
+        $this->post('/layout/halaman/5', ['aksi' => 'buka']);
+        $minta(); $this->post("/layout/naskah/{$a->id}/pindah", ['page' => 4]); $this->assertNull($a->fresh()->cut_at);
+    }
+
     public function test_semua_halaman_terbuka(): void
     {
         $this->seed(\Database\Seeders\ContohSeeder::class);

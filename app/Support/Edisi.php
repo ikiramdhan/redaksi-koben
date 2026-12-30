@@ -46,7 +46,7 @@ class Edisi
             $baru->update(['status' => 'terbuka', 'finished_at' => null]);
 
             Article::where('edition_id', $e->id)->whereNotIn('status', ['selesai', 'ditolak'])
-                ->update(['edition_id' => $baru->id, 'page' => null, 'position' => null]);
+                ->update(['edition_id' => $baru->id, 'page' => null, 'position' => null, 'cut_at' => null, 'cut_words' => null, 'cut_from' => null, 'cut_by' => null]);
 
             return $baru;
         });
