@@ -95,6 +95,7 @@ class MainActivity : Activity() {
     override fun onStart() {
         super.onStart()
         Kabar.layar = this
+        Kabar.sampaikan(this)
         thread { try { Notif.ambil(applicationContext); Unggah.jalankan(applicationContext) } catch (e: Exception) { /* dicoba lagi oleh tugas berkala */ } }
     }
 
