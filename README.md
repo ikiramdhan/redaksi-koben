@@ -61,3 +61,11 @@ Nama dan istilah yang dimasukkan editor tersimpan di tabel `kamus` dan bisa diha
 - Foto dan naskah disimpan di `storage/app/private`, hanya terbuka untuk peran yang berhak.
 - PWA tidak bisa mendeteksi GPS palsu secara andal. Koordinat, akurasi, jarak, dan foto disimpan supaya admin bisa memeriksa.
 - Email diaktifkan dengan `bash email.sh` di server. Sebelum itu, tautan kata sandi disalin dari menu Akun.
+
+## Aplikasi Android
+
+Kode di folder `android/`, dibangun otomatis oleh GitHub Actions tiap ada perubahan di folder itu. Isinya WebView ke situs ini ditambah lokasi langsung dari ponsel (lokasi tiruan ditolak), antrean unggah foto, dan notifikasi tiap 15 menit.
+
+Merilis versi baru: naikkan `kode` dan `versi` di `android/versi.properties`, lalu push. Kalau secret `KUNCI_APK` (isi: `sandi:berkas-p12-dalam-base64`) sudah dipasang di GitHub, APK ditandatangani dan masuk ke `public/unduh/` sendiri; tinggal deploy. Tanpa secret itu, APK mentah ada di rilis `android-mentah` dan harus ditandatangani manual dengan kunci yang sama.
+
+Kunci tanda tangan tidak boleh masuk repo. Kalau hilang, versi baru tidak bisa dipasang menimpa versi lama.
