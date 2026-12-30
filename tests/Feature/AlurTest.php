@@ -376,7 +376,7 @@ class AlurTest extends TestCase
         $this->getJson('/aplikasi/keadaan')->assertExactJson(['masuk' => false]);
         $u = $this->orang();
         $u->notifs()->create(['title' => 'Lama', 'body' => 'x']);
-        $akhir = $this->actingAs($u)->getJson('/aplikasi/keadaan?sejak=0')->assertJson(['masuk' => true, 'notif' => []])->json('akhir');
+        $akhir = $this->actingAs($u)->getJson('/aplikasi/keadaan?sejak=-1')->assertJson(['masuk' => true, 'notif' => []])->json('akhir');
         $u->notifs()->create(['title' => 'Baru', 'body' => 'y', 'url' => '/naskah']);
         $this->getJson('/aplikasi/keadaan?sejak='.$akhir)->assertJsonCount(1, 'notif')->assertJsonPath('notif.0.judul', 'Baru');
 

@@ -69,7 +69,7 @@ object Unggah {
             val gambar = info?.let { foto(c, it.optString("kunci")) }
             if (info == null || gambar == null || !gambar.exists()) { f.delete(); continue }
             if (token == null) {
-                val k = Situs.keadaan(c, 0)
+                val k = Situs.keadaan(c, -1)
                 // Belum login: simpan antrean, dicoba lagi nanti.
                 if (k == null || !k.optBoolean("masuk")) { Kabar.kirim("koben:foto", info.put("keadaan", "antre").put("tunggu", true)); return false }
                 token = k.optString("token")

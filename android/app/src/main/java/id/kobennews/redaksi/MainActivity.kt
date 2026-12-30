@@ -10,6 +10,7 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.location.LocationManager
 import android.net.Uri
 import android.os.Build
@@ -240,6 +241,13 @@ class MainActivity : Activity() {
 
         override fun onPageFinished(v: WebView, url: String?) {
             if (!galat) luring.visibility = View.GONE
+            // Bilah atas dan bawah mengikuti warna latar halaman.
+            v.evaluateJavascript("getComputedStyle(document.body).backgroundColor") { w ->
+                val c = Regex("\\d+").findAll(w ?: "").map { it.value.toInt() }.toList()
+                val warna = if (!galat && c.size == 3) Color.rgb(c[0], c[1], c[2]) else getColor(R.color.latar)
+                window.statusBarColor = warna
+                window.navigationBarColor = if (Build.VERSION.SDK_INT >= 27) warna else Color.BLACK
+            }
             CookieManager.getInstance().flush()
             val p = getSharedPreferences("koben", MODE_PRIVATE)
             val masuk = Uri.parse(url ?: "").path.let { it != null && it != "/masuk" && !it.startsWith("/sandi") && it != "/lupa-sandi" }
