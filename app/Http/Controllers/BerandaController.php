@@ -22,6 +22,7 @@ class BerandaController extends Controller
             'p' => Performa::hitung($u, now()->format('Y-m')),
             'edisi' => Edition::current(),
             'naskah' => $u->articles()->with('rubric')->where('title', '!=', '')->latest('updated_at')->take(4)->get(),
+            'potong' => $u->articles()->whereNotNull('cut_at')->with('edition')->get(),
             'revisi' => $u->articles()->where('status', 'revisi')->count(),
             'draf' => $u->articles()->where('status', 'draf')->where('title', '!=', '')->count(),
             'tanpaLink' => $u->articles()->whereIn('status', Article::DISETUJUI)->whereNull('news_url')->count(),

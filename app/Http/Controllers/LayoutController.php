@@ -72,7 +72,7 @@ class LayoutController extends Controller
         return redirect('/layout?hal='.$hal)->with('ok', 'Halaman '.$hal.['mulai' => ' mulai dilayout.', 'selesai' => ' selesai.', 'buka' => ' dibuka kembali.'][$aksi]);
     }
 
-    /** Layoutnya sudah jadi, tapi ada naskah yang melebihi kolom. Editor yang memotong. */
+    /** Layoutnya sudah jadi, tapi ada naskah yang melebihi kolom. Kontributornya yang memotong. */
     public function potong(Request $r, int $hal)
     {
         abort_unless($hal >= 1 && $hal <= 12, 404);
@@ -92,10 +92,12 @@ class LayoutController extends Controller
             $lebih = $k ? 'Lebih sekitar '.$k.' kata' : 'Melebihi kolom';
             $a->log('Minta naskah dipotong', $lebih);
             $isi = $a->title.'. '.$lebih.' di '.$a->placeText().'.';
-            $a->editor?->active ? Notify::kirim($a->editor, 'Naskah perlu dipotong', $isi, '/editor/'.$a->id) : Notify::peran('editor', 'Naskah perlu dipotong', $isi, '/editor/'.$a->id);
+$a->user->active && $a->user->has('kontributor')
+                ? Notify::kirim($a->user, 'Naskahmu perlu dipotong', $isi, '/naskah/'.$a->id)
+                : Notify::peran('editor', 'Naskah perlu dipotong', $isi.' Penulisnya sudah tidak aktif.', '/editor/'.$a->id);
         }
 
-        return redirect('/layout?hal='.$hal)->with('ok', 'Halaman '.$hal.' siap potong. Editor sudah diberi tahu.');
+        return redirect('/layout?hal='.$hal)->with('ok', 'Halaman '.$hal.' siap potong. '.$pilih->map(fn ($a) => $a->user->name)->unique()->join(', ', ' dan ').' sudah diberi tahu.');
     }
 
     public function batalPotong(Article $a)

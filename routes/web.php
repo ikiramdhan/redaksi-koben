@@ -45,6 +45,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/naskah', [NaskahController::class, 'baru']);
         Route::get('/naskah/{a}', [NaskahController::class, 'buka'])->whereNumber('a');
         Route::put('/naskah/{a}', [NaskahController::class, 'simpan']);
+        Route::post('/naskah/{a}/dipotong', [NaskahController::class, 'dipotong']);
         Route::post('/naskah/{a}/kirim', [NaskahController::class, 'kirim']);
         Route::delete('/naskah/{a}', [NaskahController::class, 'hapus']);
         Route::post('/naskah/{a}/foto', [NaskahController::class, 'unggah']);

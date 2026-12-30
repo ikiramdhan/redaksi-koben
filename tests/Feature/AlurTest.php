@@ -491,17 +491,27 @@ class AlurTest extends TestCase
         $this->assertNotNull($a->fresh()->cut_at);
         $this->assertNull($b->fresh()->cut_at);
         $this->assertSame('dilayout', $b->fresh()->status);
-        $this->assertSame('Naskah perlu dipotong', $ed->notifs()->latest('id')->value('title'));
+        $this->assertSame('Naskahmu perlu dipotong', $u->notifs()->latest('id')->value('title'));
         $this->get('/layout?hal=5')->assertSee('Siap potong')->assertSee('lebih 2 kata');
 
-        // Editor memotong: harus benar-benar lebih pendek, lalu layouter yang meminta diberi tahu.
-        $this->actingAs($ed)->get('/editor')->assertSee('Perlu dipotong')->assertSee('Panjang');
-        $this->get("/editor/{$a->id}")->assertSee('Selesai dipotong');
-        $this->put("/editor/{$a->id}/dipotong", $isi($a->body.' Tambah.'))->assertSessionHasErrors('body');
-        $this->put("/editor/{$a->id}/dipotong", $isi('Paragraf satu.'))->assertRedirect('/editor');
-        $this->assertNull($a->fresh()->cut_at);
+        // Hanya penulisnya, hanya isinya, dan harus benar-benar lebih pendek.
+        $this->actingAs($this->orang())->post("/naskah/{$a->id}/dipotong", ['body' => 'x'])->assertForbidden();
+        $this->actingAs($u)->get('/')->assertSee('perlu dipotong');
+        $this->get('/naskah')->assertSee('Perlu dipotong');
+        $this->get("/naskah/{$a->id}")->assertSee('Selesai dipotong');
+        $this->post("/naskah/{$a->id}/dipotong", ['body' => $a->body.' Tambah.'])->assertSessionHasErrors('body');
+        $this->post("/naskah/{$a->id}/dipotong", ['body' => 'Paragraf satu.', 'title' => 'Judul lain'])->assertRedirect('/naskah');
+        $this->assertSame([null, 'Panjang', 'Paragraf satu.', 'dilayout'], [$a->fresh()->cut_at, $a->fresh()->title, $a->fresh()->body, $a->fresh()->status]);
         $this->assertSame('Naskah sudah dipotong', $lay->notifs()->latest('id')->value('title'));
-        $this->get('/editor')->assertDontSee('Panjang');
+        $this->assertSame('Naskah dipotong penulisnya', $ed->notifs()->latest('id')->value('title'));
+        $this->post("/naskah/{$a->id}/dipotong", ['body' => 'Satu.'])->assertStatus(302)->assertSessionHas('gagal');
+        $this->get("/naskah/{$a->id}")->assertDontSee('Selesai dipotong');
+
+        // Editor bisa menggantikan kalau penulisnya berhalangan.
+        $this->actingAs($lay)->post('/layout/halaman/5/potong', ['naskah' => [$a->id]]);
+        $this->actingAs($ed)->get('/editor?status=potong')->assertSee('Panjang');
+        $this->put("/editor/{$a->id}/dipotong", $isi('Satu.'))->assertRedirect('/editor');
+        $this->assertNull($a->fresh()->cut_at);
 
         // Batal, pindah halaman, dan selesai menggugurkan permintaan.
         $minta = fn () => $this->actingAs($lay)->post('/layout/halaman/5/potong', ['naskah' => [$a->id]]);

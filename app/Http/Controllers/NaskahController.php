@@ -20,7 +20,7 @@ class NaskahController extends Controller
 
     public function index(Request $r)
     {
-        $q = $r->user()->articles()->with('rubric', 'edition')->where(fn ($w) => $w->where('title', '!=', '')->orWhereNotNull('body'))->latest('updated_at');
+        $q = $r->user()->articles()->with('rubric', 'edition')->where(fn ($w) => $w->where('title', '!=', '')->orWhereNotNull('body'))->orderByRaw('cut_at is null')->latest('updated_at');
         if (isset(Article::STATUS[$r->status])) $q->where('status', $r->status);
 
         return view('naskah.index', ['daftar' => $q->paginate(20)->withQueryString(), 'p' => Performa::hitung($r->user(), now()->format('Y-m')), 'edisi' => Edition::current()]);
@@ -42,10 +42,22 @@ class NaskahController extends Controller
         $this->milik($r, $a);
         $a->load('photos', 'events.user', 'edition');
 
-        return view($a->editable() ? 'naskah.tulis' : 'naskah.lihat', [
+        return view($a->editable() ? 'naskah.tulis' : ($a->cut_at ? 'naskah.potong' : 'naskah.lihat'), [
             'a' => $a, 'edisi' => Edition::current(),
             'rubrik' => $r->user()->rubrics()->where(fn ($q) => $q->where('active', true)->orWhere('rubrics.id', $a->rubric_id))->get(),
         ]);
+    }
+
+    /** Naskah yang sudah disetujui hanya bisa diubah isinya, dan hanya saat layouter minta dipotong. */
+    public function dipotong(Request $r, Article $a)
+    {
+        $this->milik($r, $a);
+        $isi = str_replace("\r\n", "\n", (string) $r->validate(['body' => 'required|string|max:60000'])['body']);
+        $a->cekPotong($isi);
+        $a->update(['body' => $isi, 'content_changed_at' => now()]);
+        $a->catatPotong($r->user());
+
+        return redirect('/naskah')->with('ok', 'Naskah sudah dipotong. Layouter diberi tahu.');
     }
 
     private function isi(Request $r, Article $a): array
