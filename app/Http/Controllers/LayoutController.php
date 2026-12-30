@@ -72,11 +72,11 @@ class LayoutController extends Controller
         return redirect('/layout?hal='.$hal)->with('ok', 'Halaman '.$hal.['mulai' => ' mulai dilayout.', 'selesai' => ' selesai.', 'buka' => ' dibuka kembali.'][$aksi]);
     }
 
-    /** Layoutnya sudah jadi, tapi ada naskah yang melebihi kolom. Kontributornya yang memotong. */
+    /** Layoutnya sudah jadi, tapi ada naskah yang melebihi kolom. Kontributornya datang ke meja layouter dan memotong langsung di InDesign. */
     public function potong(Request $r, int $hal)
     {
         abort_unless($hal >= 1 && $hal <= 12, 404);
-        $d = $r->validate(['naskah' => 'required|array', 'naskah.*' => 'integer', 'kata' => 'array', 'kata.*' => 'nullable|integer|between:1,5000'], ['naskah.required' => 'Pilih naskah yang melebihi kolom.', 'kata.*' => 'Isi jumlah kata dengan angka 1 sampai 5000.']);
+        $d = $r->validate(['naskah' => 'required|array', 'naskah.*' => 'integer'], ['naskah.required' => 'Pilih naskah yang melebihi kolom.']);
         $e = $this->buka();
         $p = $e->pages()->firstOrNew(['page' => $hal]);
         abort_if($p->status === 'selesai', 422, 'Halaman '.$hal.' sudah selesai. Buka kembali dulu.');
@@ -87,26 +87,26 @@ class LayoutController extends Controller
         $p->fill(['status' => 'dilayout', 'user_id' => $r->user()->id, 'finished_at' => null])->save();
         foreach ($semua as $a) $a->update(['status' => 'dilayout', 'page' => $hal]);
         foreach ($pilih as $a) {
-            $k = isset($d['kata'][$a->id]) ? (int) $d['kata'][$a->id] : null;
-            $a->update(['cut_at' => now(), 'cut_words' => $k, 'cut_from' => $a->words(), 'cut_by' => $r->user()->id]);
-            $lebih = $k ? 'Lebih sekitar '.$k.' kata' : 'Melebihi kolom';
-            $a->log('Minta naskah dipotong', $lebih);
-            $isi = $a->title.'. '.$lebih.' di '.$a->placeText().'.';
-$a->user->active && $a->user->has('kontributor')
-                ? Notify::kirim($a->user, 'Naskahmu perlu dipotong', $isi, '/naskah/'.$a->id)
-                : Notify::peran('editor', 'Naskah perlu dipotong', $isi.' Penulisnya sudah tidak aktif.', '/editor/'.$a->id);
+            $a->update(['cut_at' => now(), 'cut_by' => $r->user()->id]);
+            $a->log('Memanggil kontributor untuk memotong');
+            $isi = $a->title.', '.$a->placeText().', melebihi kolom.';
+            $a->user->active && $a->user->has('kontributor')
+                ? Notify::kirim($a->user, 'Naskahmu siap dipotong', $isi.' Datang ke meja '.$r->user()->name.' untuk memotongnya di InDesign.', '/naskah/'.$a->id)
+                : Notify::peran('editor', 'Naskah siap dipotong', $isi.' Penulisnya sudah tidak aktif, bantu potong di meja '.$r->user()->name.'.', '/editor/'.$a->id);
         }
 
-        return redirect('/layout?hal='.$hal)->with('ok', 'Halaman '.$hal.' siap potong. '.$pilih->map(fn ($a) => $a->user->name)->unique()->join(', ', ' dan ').' sudah diberi tahu.');
+        return redirect('/layout?hal='.$hal)->with('ok', 'Halaman '.$hal.' siap potong. '.$pilih->map(fn ($a) => $a->user->name)->unique()->join(', ', ' dan ').' dipanggil ke mejamu.');
     }
 
-    public function batalPotong(Article $a)
+    public function beresPotong(Request $r, Article $a)
     {
+        $batal = $r->validate(['aksi' => 'required|in:sudah,batal'])['aksi'] === 'batal';
         abort_unless($a->cut_at, 409, 'Naskah ini tidak sedang menunggu dipotong.');
-        $a->update(['cut_at' => null, 'cut_words' => null, 'cut_from' => null, 'cut_by' => null]);
-        $a->log('Permintaan potong dibatalkan');
+        $a->update(['cut_at' => null, 'cut_by' => null]);
+        $a->log($batal ? 'Tidak jadi dipotong' : 'Sudah dipotong di InDesign');
+        if ($batal && $a->user->active) Notify::kirim($a->user, 'Naskahmu tidak jadi dipotong', $a->title.' sudah muat. Tidak perlu ke meja layouter.', '/naskah/'.$a->id);
 
-        return redirect('/layout?hal='.$a->pageNo())->with('ok', 'Permintaan potong dibatalkan.');
+        return redirect('/layout?hal='.$a->pageNo())->with('ok', $batal ? 'Batal dipotong. '.$a->user->name.' diberi tahu.' : 'Dicatat sudah dipotong.');
     }
 
     public function pindah(Request $r, Article $a)

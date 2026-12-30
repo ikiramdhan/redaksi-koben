@@ -2,11 +2,9 @@
 
 namespace App\Models;
 
-use App\Support\Notify;
 use App\Support\Susunan;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Validation\ValidationException;
 
 class Article extends Model
 {
@@ -30,13 +28,14 @@ class Article extends Model
         static::saving(function (self $a) {
             if (! $a->cut_at) return;
             $pindah = $a->isDirty(['page', 'rubric_id']) && ! $a->isDirty('cut_at');
-            if ($pindah || $a->reserve || ! in_array($a->status, ['siap', 'dilayout'], true)) $a->fill(['cut_at' => null, 'cut_words' => null, 'cut_from' => null, 'cut_by' => null]);
+            if ($pindah || $a->reserve || ! in_array($a->status, ['siap', 'dilayout'], true)) $a->fill(['cut_at' => null, 'cut_by' => null]);
         });
     }
 
     public function user() { return $this->belongsTo(User::class); }
     public function rubric() { return $this->belongsTo(Rubric::class); }
     public function edition() { return $this->belongsTo(Edition::class); }
+    public function cutter() { return $this->belongsTo(User::class, 'cut_by'); }
     public function editor() { return $this->belongsTo(User::class, 'editor_id'); }
     public function photos() { return $this->hasMany(ArticlePhoto::class)->orderBy('id'); }
     public function versions() { return $this->hasMany(ArticleVersion::class)->orderBy('id'); }
@@ -93,27 +92,6 @@ class Article extends Model
         $this->update(['page' => $hal, 'position' => $posisi]);
 
         return $lama;
-    }
-
-    /** Isi naskah sudah dipotong dan tersimpan: catat, lalu beri tahu layouter yang meminta dan editornya. */
-    public function catatPotong(User $oleh): void
-    {
-        [$dari, $kini, $minta] = [$this->cut_from, $this->words(), User::find($this->cut_by)];
-        $this->versions()->create(['user_id' => $oleh->id, 'kind' => 'koreksi', 'title' => $this->title, 'body' => $this->body]);
-        $this->update(['cut_at' => null, 'cut_words' => null, 'cut_from' => null, 'cut_by' => null]);
-        $this->log('Memotong naskah', 'Dari '.$dari.' menjadi '.$kini.' kata');
-        $isi = $this->title.' sekarang '.$kini.' kata, berkurang '.($dari - $kini).'.';
-        $url = '/layout?hal='.$this->pageNo();
-        $minta?->active ? Notify::kirim($minta, 'Naskah sudah dipotong', $isi.' Unduh ulang paketnya.', $url) : Notify::peran('layouter', 'Naskah sudah dipotong', $isi.' Unduh ulang paketnya.', $url, $oleh->id);
-        if ($this->editor?->active && $this->editor_id !== $oleh->id) Notify::kirim($this->editor, 'Naskah dipotong penulisnya', $isi, '/editor/'.$this->id, false);
-    }
-
-    /** Naskah harus benar-benar lebih pendek dan tidak kosong. */
-    public function cekPotong(?string $isi): void
-    {
-        abort_unless($this->cut_at, 409, 'Naskah ini tidak sedang menunggu dipotong.');
-        $n = self::countWords($isi);
-        if ($n < 1 || $n >= $this->cut_from) throw ValidationException::withMessages(['body' => $n < 1 ? 'Isi naskah tidak boleh kosong.' : 'Naskahnya belum lebih pendek. Potong dulu, atau minta layouter membatalkan permintaannya.']);
     }
 
     public function words(): int { return self::countWords($this->body); }

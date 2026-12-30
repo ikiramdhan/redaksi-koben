@@ -3,7 +3,7 @@
 @section('sub', now()->translatedFormat('l, j F Y'))
 @section('isi')
 <div class="kisi lebar-kiri"><div class="tumpuk">
- @foreach($potong as $a)<a class="kartu baris" style="background:var(--m1)" href="/naskah/{{ $a->id }}"><x-ic n="naskah"/><div class="isi"><h3>Naskahmu perlu dipotong{{ $a->cut_words ? ' sekitar '.$a->cut_words.' kata' : '' }}</h3><div class="kecil">{{ $a->title }}</div></div></a>@endforeach
+ @foreach($potong as $a)<a class="kartu baris" style="background:var(--m1)" href="/naskah/{{ $a->id }}"><x-ic n="naskah"/><div class="isi"><h3>Datang ke meja {{ $a->cutter?->name ?? 'layouter' }} untuk memotong naskah</h3><div class="kecil">{{ $a->title }}, {{ $a->placeText() }}</div></div></a>@endforeach
  @if($edisi)
  @php($d = (int) now()->startOfDay()->diffInDays($edisi->deadline->copy()->startOfDay(), false))
  <a class="kartu {{ $d <= 2 && $edisi->deadline->isFuture() ? 'kuning' : '' }} baris" href="/naskah"><x-ic n="jam"/><div class="isi"><h3>{{ $edisi->deadline->isFuture() ? 'Deadline Edisi '.$edisi->number.' '.$edisi->deadlineText() : 'Sekarang Edisi '.$edisi->number.', '.$edisi->weekText() }}</h3>@if($revisi || $draf)<div class="kecil">Ada {{ implode(' dan ', array_filter([$revisi ? $revisi.' revisi' : null, $draf ? $draf.' draf' : null])) }}.</div>@endif</div></a>

@@ -19,7 +19,6 @@ class EditorController extends Controller
         $q = Article::with('user', 'rubric', 'editor', 'edition')->whereNotNull('first_submitted_at');
         $st = $r->status ?? 'antre';
         if ($st === 'antre') $q->whereIn('status', ['terkirim', 'diperiksa']);
-        elseif ($st === 'potong') $q->whereNotNull('cut_at');
         elseif ($st === 'cadangan') $q->where('reserve', true)->whereNotIn('status', ['selesai', 'ditolak']);
         elseif (isset(Article::STATUS[$st])) $q->where('status', $st);
         if ($r->filled('rubrik')) $q->where('rubric_id', (int) $r->rubrik);
@@ -92,16 +91,6 @@ class EditorController extends Controller
         }
 
         return $r->expectsJson() ? response()->json(['ok' => true, 'jam' => now()->format('H.i')]) : back()->with('ok', 'Koreksi tersimpan.');
-    }
-
-    /** Biasanya kontributor yang memotong. Editor tetap bisa kalau penulisnya berhalangan. */
-    public function dipotong(Request $r, Article $a)
-    {
-        $a->cekPotong($r->input('body'));
-        $this->tulis($r, $a);
-        $a->catatPotong($r->user());
-
-        return redirect('/editor')->with('ok', 'Naskah sudah dipotong. Layouter diberi tahu.');
     }
 
     public function putuskan(Request $r, Article $a)

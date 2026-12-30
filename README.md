@@ -76,4 +76,4 @@ Bawaannya tiap halaman punya lima posisi: HL, Second HL, Kiri, Kanan, dan Bawah.
 
 ## Siap potong
 
-Layouter menandai naskah yang melebihi kolom lewat "Layout jadi, siap potong". Kontributor penulisnya memotong isinya di `/naskah/{id}`, lalu "Selesai dipotong" memberi tahu layouter dan editor. Editor tetap bisa memotong dari halaman koreksi. Status "Siap potong" halaman dihitung dari `articles.cut_at`.
+Layouter menandai naskah yang melebihi kolom lewat "Layout jadi, siap potong". Penulisnya dipanggil lewat notifikasi dan memotong langsung di InDesign di meja layouter, lalu layouter menekan "Sudah dipotong". Status halaman dihitung dari `articles.cut_at`. Teks di aplikasi tidak ikut berubah.

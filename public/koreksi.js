@@ -1,14 +1,6 @@
 (() => {
   const f = document.getElementById('koreksi'), $ = i => document.getElementById(i);
-  const potong = $('potong');
-  if (potong) potong.dataset.tunggu = $('potong-ket').textContent;
-  const hitung = () => {
-    const n = (f.body.value.trim().match(/\S+/g) || []).length;
-    $('kata').textContent = n + ' kata';
-    if (!potong) return;
-    const kurang = potong.dataset.dari - n, perlu = +potong.dataset.lebih;
-    $('potong-ket').textContent = kurang <= 0 ? potong.dataset.tunggu : 'Sudah berkurang ' + kurang + (perlu ? ' dari ' + perlu : '') + ' kata' + (perlu && kurang >= perlu ? ', sudah cukup.' : '.');
-  };
+  const hitung = () => $('kata').textContent = (f.body.value.trim().match(/\S+/g) || []).length + ' kata';
   hitung();
 
   // Pilihan halaman mengikuti rubrik; posisi yang sudah terisi disebut naskahnya.

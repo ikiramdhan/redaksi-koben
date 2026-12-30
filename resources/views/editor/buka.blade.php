@@ -6,7 +6,6 @@
 @php($lain = $a->status === 'diperiksa' && $a->editor_id && $a->editor_id !== auth()->id())
 @php($bisa = in_array($a->status, ['diperiksa', 'siap', 'dilayout'], true) && ! $lain)
 @if($lain)<div class="pesan baris antara bungkus">Naskah ini sedang diperiksa {{ $a->editor->name }}.<form method="post" action="/editor/{{ $a->id }}/ambil">@csrf<button class="tbl kc" data-tanya="Ambil alih pemeriksaan dari {{ $a->editor->name }}?">Ambil alih</button></form></div>@endif
-@if($a->cut_at)<div class="pesan pangkas" id="potong" data-dari="{{ $a->cut_from }}" data-lebih="{{ $a->cut_words }}"><b>Naskah ini perlu dipotong{{ $a->cut_words ? ' sekitar '.$a->cut_words.' kata' : '' }}.</b> <span id="potong-ket" role="status">Menunggu dipotong {{ $a->user->name }}.</span></div>@endif
 <form method="post" action="/editor/{{ $a->id }}" id="koreksi" class="kisi lebar-kanan" data-bisa="{{ $bisa ? 1 : 0 }}" data-susunan="{{ $susunan->toJson() }}" data-terisi="{{ $terisi->toJson() }}">@csrf @method('put')
 <div class="tumpuk">
  <section class="kartu tumpuk">
@@ -29,7 +28,6 @@
   <button class="tbl b penuh" formaction="/editor/{{ $a->id }}/putuskan" name="aksi" value="setuju">Setujui, kirim ke layouter</button>
   <div class="baris"><button class="tbl k isi" formaction="/editor/{{ $a->id }}/putuskan" name="aksi" value="revisi">Minta revisi</button><button class="tbl m isi" formaction="/editor/{{ $a->id }}/putuskan" name="aksi" value="tolak" data-tanya="Tolak naskah ini? Naskahnya tidak dihitung lagi di performa kontributor.">Tolak</button></div>
   <button class="tbl t penuh">Simpan dulu</button>
-  @elseif($bisa && $a->cut_at)<button class="tbl b penuh" formaction="/editor/{{ $a->id }}/dipotong">Selesai dipotong</button><button class="tbl t penuh">Simpan dulu</button><p class="kecil redup">Biasanya {{ $a->user->name }} yang memotong. Kamu bisa memotongnya sendiri kalau perlu cepat.</p>
   @elseif($bisa)<button class="tbl b penuh">Simpan perubahan</button><p class="kecil redup">Layouter diberi tahu kalau paketnya sudah pernah diunduh.</p>@endif
   @if(! in_array($a->status, ['ditolak', 'selesai', 'revisi']) && ! $lain)<button class="taut" form="cad">{{ $a->reserve ? 'Jadikan naskah utama' : 'Simpan sebagai cadangan' }}</button>@endif
   @if($a->approved())<a href="/layout/unduh?naskah={{ $a->id }}{{ $a->edition ? '&edisi='.$a->edition->number : '' }}">Unduh naskah dan foto</a>@endif
