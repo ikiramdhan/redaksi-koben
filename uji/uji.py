@@ -89,6 +89,9 @@ try:
     time.sleep(10); foto('12-dari-notif'); h=Hal(); lapor('ketuk notifikasi membuka halaman',h.js('location.pathname')=='/naskah',h.js('location.pathname'))
     h.js("KobenAndroid.cetak('Uji')"); time.sleep(6); foto('13-cetak'); lapor('cetak terbuka','printspooler' in adb('dumpsys activity activities | grep -m1 topResumedActivity')); adb('input keyevent 4'); time.sleep(2)
     h.js("setTimeout(()=>{window.__c=confirm('Hapus foto ini?')},100)"); time.sleep(2); foto('14-tanya'); lapor('kotak konfirmasi',ketuk('Ya') is not None and h.js('window.__c')is True)
+    # Status antrean harus bersih walau unggahan selesai saat aplikasi di belakang.
+    h.ke(f'http://localhost:8010/naskah/{aid}'); mati(); h.js(f"KobenAndroid.ujiFoto('{aid}','{u}')"); time.sleep(4); adb('input keyevent 3'); time.sleep(2); nyala(); adb(f'cmd jobscheduler run -f {P} 1'); time.sleep(7)
+    adb(f'am start -n {P}/.MainActivity'); time.sleep(4); foto('18-kembali'); lapor('status foto diperbarui saat kembali',h.js("proses.textContent.trim()==='' && foto.children.length")==n2+1,h.js("proses.textContent+foto.children.length"))
     # Lokasi tiruan memakai akun lain.
     h.js("document.querySelector('form[action=\"/keluar\"]').submit()"); time.sleep(3); p=masuk(h,'fajar'); lapor('ganti akun',p=='/',p)
     adb('appops set com.android.shell android:mock_location allow'); adb('cmd location providers add-test-provider gps'); adb('cmd location providers set-test-provider-enabled gps true')
