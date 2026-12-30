@@ -74,7 +74,7 @@ object Unggah {
                 if (k == null || !k.optBoolean("masuk")) { Kabar.kirim("koben:foto", info.put("keadaan", "antre").put("tunggu", true)); return false }
                 token = k.optString("token")
             }
-            val hasil = try { kirim(c, info, gambar, token) } catch (e: IOException) { null }
+            val hasil = try { kirim(c, info, gambar, token.orEmpty()) } catch (e: IOException) { null }
             val kode = hasil?.first ?: 0
             when {
                 kode in 200..299 -> { terkirim++; Kabar.kirim("koben:foto", info.put("keadaan", "selesai").put("html", hasil!!.second)); f.delete(); gambar.delete() }
