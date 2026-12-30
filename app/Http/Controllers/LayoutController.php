@@ -9,6 +9,7 @@ use App\Support\Berkas;
 use App\Support\Edisi;
 use App\Support\Notify;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class LayoutController extends Controller
 {
@@ -29,7 +30,8 @@ class LayoutController extends Controller
     {
         $e = $r->filled('edisi') ? Edition::where('number', (int) $r->edisi)->firstOrFail() : Edition::current();
         if (! $e) return view('layout.index', ['e' => null]);
-        $semua = $this->naskah($e);
+        $urut = array_flip(array_keys(Article::POSISI));
+        $semua = $this->naskah($e)->sortBy(fn ($a) => $urut[$a->position] ?? 9)->values();
         $utama = $semua->where('reserve', false)->groupBy(fn ($a) => $a->pageNo());
         $baris = $e->pages()->get()->keyBy('page');
         $rubrik = Rubric::orderBy('page_from')->get();
@@ -71,16 +73,19 @@ class LayoutController extends Controller
 
     public function pindah(Request $r, Article $a)
     {
-        $d = $r->validate(['page' => 'required|integer|between:1,12']);
+        $d = $r->validate(['page' => 'required|integer|between:1,12', 'position' => ['nullable', Rule::in(array_keys(Article::POSISI))]]);
         $e = $this->buka();
         abort_unless($a->edition_id === $e->id && in_array($a->status, ['siap', 'dilayout'], true), 409, 'Naskah ini tidak bisa dipindah.');
         $st = $e->pages()->where('page', $d['page'])->value('status');
         abort_if($st === 'selesai', 422, 'Halaman '.$d['page'].' sudah selesai. Buka kembali dulu kalau mau menambah naskah.');
         $cad = $a->reserve;
-        $a->update(['page' => $d['page'], 'reserve' => false, 'status' => $st === 'dilayout' ? 'dilayout' : 'siap']);
-        $a->log(($cad ? 'Cadangan dipakai di halaman ' : 'Dipindah ke halaman ').$d['page']);
+        $tetap = ! $cad && $a->pageNo() === (int) $d['page'];
+        $lama = $a->tempati((int) $d['page'], $d['position'] ?? null);
+        $a->update(['reserve' => false, 'status' => $st === 'dilayout' ? 'dilayout' : 'siap']);
+        $a->log(($cad ? 'Cadangan dipakai di ' : ($tetap ? 'Ditempatkan di ' : 'Dipindah ke ')).$a->placeText());
+        $geser = $lama ? ' '.$lama->title.' sekarang '.($lama->position ? 'di posisi '.$lama->positionText() : 'belum punya posisi').'.' : '';
 
-        return redirect('/layout?hal='.$d['page'])->with('ok', $cad ? 'Naskah cadangan dipakai di halaman '.$d['page'].'.' : 'Naskah dipindah ke halaman '.$d['page'].'.');
+        return redirect('/layout?hal='.$d['page'])->with('ok', ($cad ? 'Naskah cadangan dipakai di ' : ($tetap ? 'Naskah ditempatkan di ' : 'Naskah dipindah ke ')).$a->placeText().'.'.$geser);
     }
 
     public function kembalikan(Request $r, Article $a)
@@ -105,7 +110,7 @@ class LayoutController extends Controller
         else $n = $n->where('reserve', false);
         if ($n->isEmpty()) return back()->with('gagal', 'Belum ada naskah yang bisa diunduh.');
         @set_time_limit(300);
-        $f = Berkas::paket($n->sortBy(fn ($a) => $a->pageNo()));
+        $f = Berkas::paket($n->sortBy(fn ($a) => $a->pageNo() * 10 + (array_search($a->position, array_keys(Article::POSISI)) ?: 0)));
         if ($r->user()->has('layouter', 'admin')) Article::whereIn('id', $n->pluck('id'))->update(['downloaded_at' => now()]);
         $nama = 'Koben-Edisi-'.$e->number.($r->filled('hal') ? sprintf('-H%02d', $r->hal) : '').($r->filled('naskah') ? '-'.$n->first()->id : '').'.zip';
 

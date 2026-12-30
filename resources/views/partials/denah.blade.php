@@ -1,0 +1,2 @@
+@php($isi = $naskah->whereNotNull('position')->keyBy('position'))
+<div class="denah {{ $status }} {{ $besar ?? false ? 'rinci' : '' }}" @if(! ($besar ?? false)) aria-hidden="true" @endif>@foreach(App\Models\Article::POSISI as $k => $t)<div class="d-{{ $k }} {{ isset($isi[$k]) ? 'isi-ada' : '' }}">@if($besar ?? false)<b>{{ $t }}</b><span>{{ $isi[$k]->title ?? 'Kosong' }}</span>@endif</div>@endforeach</div>

@@ -14,6 +14,9 @@ class Article extends Model
 
     public const DISETUJUI = ['siap', 'dilayout', 'selesai'];
 
+    /** Letak naskah di satu halaman, sesuai urutan pentingnya. Satu posisi untuk satu naskah. */
+    public const POSISI = ['hl' => 'HL', 'second' => 'Second HL', 'kiri' => 'Kiri', 'kanan' => 'Kanan', 'bawah' => 'Bawah'];
+
     protected $guarded = ['id'];
 
     protected $casts = [
@@ -43,6 +46,34 @@ class Article extends Model
     }
 
     public function pageNo(): ?int { return $this->page ?: $this->rubric?->page_from; }
+
+    public function positionText(): ?string { return self::POSISI[$this->position] ?? null; }
+
+    /** Misalnya "halaman 5, HL". */
+    public function placeText(): string { return 'halaman '.$this->pageNo().($this->position ? ', '.$this->positionText() : ''); }
+
+    /** Naskah lain di edisi yang sama yang sudah punya posisi, dikelompokkan menurut halaman. */
+    public static function terisi(?int $edisi, ?int $kecuali = null)
+    {
+        return self::with('rubric')->where('edition_id', $edisi)->whereNotNull('position')->where('reserve', false)
+            ->whereNotIn('status', ['draf', 'ditolak'])->when($kecuali, fn ($q) => $q->where('id', '!=', $kecuali))->get()
+            ->groupBy(fn ($a) => $a->pageNo());
+    }
+
+    /** Menempati posisi. Kalau sudah terisi, naskah lama bertukar tempat atau menjadi belum punya posisi. */
+    public function tempati(int $hal, ?string $posisi): ?Article
+    {
+        $asal = $this->pageNo() === $hal && ! $this->reserve ? $this->position : null;
+        $lama = $posisi ? (self::terisi($this->edition_id, $this->id)[$hal] ?? collect())->firstWhere('position', $posisi) : null;
+        abort_if($lama?->status === 'selesai', 422, 'Posisi '.self::POSISI[$posisi ?? 'hl'].' di halaman '.$hal.' sudah selesai dilayout.');
+        if ($lama) {
+            $lama->update(['position' => $asal]);
+            $lama->log($asal ? 'Bertukar posisi ke '.self::POSISI[$asal] : 'Posisinya dipakai naskah lain');
+        }
+        $this->update(['page' => $hal, 'position' => $posisi]);
+
+        return $lama;
+    }
 
     public function words(): int { return self::countWords($this->body); }
 

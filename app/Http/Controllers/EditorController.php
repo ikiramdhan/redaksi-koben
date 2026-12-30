@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Support\Notify;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class EditorController extends Controller
 {
@@ -40,7 +41,7 @@ class EditorController extends Controller
         }
         $a->load('photos', 'events.user', 'versions', 'user', 'rubric', 'editor', 'edition');
 
-        return view('editor.buka', ['a' => $a, 'asli' => $a->original(), 'kamus' => DB::table('kamus')->orderBy('kata')->pluck('kata'), 'rubrik' => Rubric::where('active', true)->orWhere('id', $a->rubric_id)->orderBy('page_from')->get()]);
+        return view('editor.buka', ['a' => $a, 'terisi' => Article::terisi($a->edition_id, $a->id)->map(fn ($n) => $n->pluck('title', 'position')), 'asli' => $a->original(), 'kamus' => DB::table('kamus')->orderBy('kata')->pluck('kata'), 'rubrik' => Rubric::where('active', true)->orWhere('id', $a->rubric_id)->orderBy('page_from')->get()]);
     }
 
     public function ambil(Request $r, Article $a)
@@ -57,12 +58,23 @@ class EditorController extends Controller
         abort_if(in_array($a->status, ['revisi', 'ditolak', 'selesai', 'draf'], true), 409, 'Naskah ini sedang tidak bisa dikoreksi.');
         abort_if($a->status === 'diperiksa' && $a->editor_id && $a->editor_id !== $r->user()->id, 409, 'Naskah ini sedang diperiksa '.$a->editor?->name.'.');
         $d = $r->validate(['title' => 'required|string|max:200', 'body' => 'required|string|max:60000', 'rubric_id' => 'required|exists:rubrics,id']);
+        // Simpan otomatis tidak mengirim halaman dan posisi, jadi keduanya hanya diubah kalau ada di kiriman.
+        $tempat = $r->validate(['page' => 'nullable|integer|between:1,12', 'position' => ['nullable', Rule::in(array_keys(Article::POSISI))]]);
         $d['body'] = str_replace("\r\n", "\n", $d['body']);
         $a->fill($d);
         $isi = $a->isDirty('title') || str_replace("\r\n", "\n", (string) $a->getOriginal('body')) !== $d['body'];
-        if ($a->isDirty('rubric_id')) { $a->page = null; $a->log('Memindahkan ke rubrik '.Rubric::find($d['rubric_id'])->name); }
+        if ($a->isDirty('rubric_id')) { $a->page = $a->position = null; $a->log('Memindahkan ke rubrik '.Rubric::find($d['rubric_id'])->name); }
         if ($isi) $a->content_changed_at = now();
         $a->save();
+        if ($r->has('position') && ! $a->reserve) {
+            $rb = Rubric::find($a->rubric_id);
+            $hal = (int) ($tempat['page'] ?? 0);
+            if ($hal !== $a->page && ($hal < $rb->page_from || $hal > $rb->page_to)) $hal = $a->page ?: $rb->page_from;
+            if ($hal !== $a->setRelation('rubric', $rb)->pageNo() || $tempat['position'] !== $a->position) {
+                $a->tempati($hal, $tempat['position']);
+                $a->log('Menempatkan di '.$a->placeText());
+            }
+        }
 
         return $isi;
     }
@@ -92,7 +104,7 @@ class EditorController extends Controller
             $a->update(['status' => 'siap', 'approved_at' => $a->approved_at ?? now(), 'editor_note' => $catatan]);
             $a->log('Menyetujui naskah', $catatan);
             Notify::kirim($u, 'Naskah disetujui', $a->title.'. Posting di kobennews.id, lalu lampirkan linknya.', '/link-berita');
-            Notify::peran('layouter', 'Naskah siap layout', $a->title.'. '.$a->rubric->name.', halaman '.$a->pageNo().'.', '/layout?hal='.$a->pageNo(), $u->id);
+            Notify::peran('layouter', 'Naskah siap layout', $a->title.'. '.$a->rubric->name.', '.$a->placeText().'.', '/layout?hal='.$a->pageNo(), $u->id);
         } elseif ($d['aksi'] === 'revisi') {
             $a->update(['status' => 'revisi', 'editor_note' => $catatan]);
             $a->log('Meminta revisi', $catatan);
@@ -118,7 +130,7 @@ class EditorController extends Controller
     public function cadangan(Request $r, Article $a)
     {
         abort_if(in_array($a->status, ['ditolak', 'selesai', 'draf'], true), 409, 'Naskah ini tidak bisa diubah lagi.');
-        $a->update(['reserve' => ! $a->reserve]);
+        $a->update(['reserve' => ! $a->reserve, 'position' => null]);
         $a->log($a->reserve ? 'Menjadikan cadangan' : 'Menjadikan naskah utama');
 
         return back()->with('ok', $a->reserve ? 'Naskah disimpan sebagai cadangan.' : 'Naskah menjadi naskah utama.');

@@ -1,6 +1,6 @@
 @extends('layouts.app')
 @section('judul', $a->title)
-@section('sub', $a->rubric->name.', halaman '.$a->pageNo().($a->edition ? ', Edisi '.$a->edition->number : ''))
+@section('sub', $a->rubric->name.', '.$a->placeText().($a->edition ? ', Edisi '.$a->edition->number : ''))
 @section('balik', '/naskah')
 @section('isi')
 <div class="kisi lebar-kanan"><div class="tumpuk">

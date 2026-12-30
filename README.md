@@ -69,3 +69,7 @@ Kode di folder `android/`, dibangun otomatis oleh GitHub Actions tiap ada peruba
 Merilis versi baru: naikkan `kode` dan `versi` di `android/versi.properties`, lalu push. Kalau secret `KUNCI_APK` (isi: `sandi:berkas-p12-dalam-base64`) sudah dipasang di GitHub, APK ditandatangani dan masuk ke `public/unduh/` sendiri; tinggal deploy. Tanpa secret itu, APK mentah ada di rilis `android-mentah` dan harus ditandatangani manual dengan kunci yang sama.
 
 Kunci tanda tangan tidak boleh masuk repo. Kalau hilang, versi baru tidak bisa dipasang menimpa versi lama.
+
+## Posisi naskah
+
+Tiap halaman punya lima posisi: HL, Second HL, Kiri, Kanan, dan Bawah (`Article::POSISI`). Editor memilihnya saat memeriksa, layouter bisa mengubahnya di papan layout. Satu posisi untuk satu naskah; kalau sudah terisi, keduanya bertukar tempat.

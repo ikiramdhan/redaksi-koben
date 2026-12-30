@@ -82,7 +82,9 @@ class Berkas
     {
         $r = preg_replace('/[^A-Za-z0-9]+/', '-', str_replace('&', 'dan', $a->rubric->name));
 
-        return sprintf('H%02d_%s_%s', $a->pageNo(), trim($r, '-'), Str::limit(Str::slug($a->title), 60, '') ?: 'naskah-'.$a->id);
+        $pos = $a->position ? array_search($a->position, array_keys(Article::POSISI)) + 1 .'-'.str_replace(' ', '-', $a->positionText()).'_' : '';
+
+        return sprintf('H%02d_%s%s_%s', $a->pageNo(), $pos, trim($r, '-'), Str::limit(Str::slug($a->title), 60, '') ?: 'naskah-'.$a->id);
     }
 
     /** Paket untuk layouter: naskah .docx, foto asli, dan keterangan foto. Mengembalikan path berkas sementara. */
@@ -94,7 +96,7 @@ class Berkas
         foreach ($naskah as $a) {
             $n = self::namaNaskah($a);
             if ($z->locateName("$n/$n.docx") !== false) $n .= '-'.$a->id;
-            $par = [['Judul', $a->title], ['Meta', $a->rubric->name.', halaman '.$a->pageNo().'. Penulis: '.$a->user->name.($a->editor ? '. Editor: '.$a->editor->name : '')]];
+            $par = [['Judul', $a->title], ['Meta', $a->rubric->name.', '.$a->placeText().'. Penulis: '.$a->user->name.($a->editor ? '. Editor: '.$a->editor->name : '')]];
             if ($a->source) $par[] = ['Meta', 'Narasumber: '.$a->source];
             foreach (preg_split('/\R+/u', trim((string) $a->body)) as $p) if (trim($p) !== '') $par[] = ['Isi', trim($p)];
             $ket = '';

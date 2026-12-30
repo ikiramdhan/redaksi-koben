@@ -399,6 +399,48 @@ class AlurTest extends TestCase
         $this->assertDatabaseCount('kamus', 0);
     }
 
+    public function test_posisi_naskah_di_halaman(): void
+    {
+        $e = $this->edisi();
+        $u = $this->orang(['kontributor'], ['Kampung Kita']);
+        $ed = $this->orang(['editor']);
+        $lay = $this->orang(['layouter']);
+        $isi = fn ($a, $x = []) => ['title' => $a->title, 'body' => $a->body, 'rubric_id' => $a->rubric_id] + $x;
+        [$a, $b] = [$this->kirimNaskah($u, 'Satu'), $this->kirimNaskah($u, 'Dua')];
+        foreach ([$a, $b] as $x) $this->actingAs($ed)->get("/editor/{$x->id}")->assertOk()->assertSee('Second HL');
+
+        // Editor memilih halaman 7 dari rubrik 6-7. Halaman di luar rubrik diabaikan.
+        $this->put("/editor/{$a->id}/putuskan", $isi($a, ['aksi' => 'setuju', 'page' => 7, 'position' => 'hl']))->assertRedirect('/editor');
+        $this->assertSame([7, 'hl'], [$a->fresh()->pageNo(), $a->fresh()->position]);
+        $this->put("/editor/{$b->id}", $isi($b, ['page' => 2, 'position' => 'kiri']));
+        $this->assertSame([6, 'kiri'], [$b->fresh()->pageNo(), $b->fresh()->position]);
+        $this->put("/editor/{$b->id}", $isi($b, ['page' => 6, 'position' => 'pojok']))->assertSessionHasErrors('position');
+
+        // Simpan otomatis tidak menghapus posisi, dan revisi tetap di tempatnya.
+        $this->putJson("/editor/{$b->id}", $isi($b))->assertOk();
+        $this->assertSame('kiri', $b->fresh()->position);
+        $this->put("/editor/{$b->id}/putuskan", $isi($b, ['aksi' => 'revisi', 'editor_note' => 'x', 'page' => 7, 'position' => 'kanan']));
+        $this->actingAs($u)->post("/naskah/{$b->id}/kirim", $this->isi($u, 'Dua'));
+        $this->assertSame([7, 'kanan'], [$b->fresh()->pageNo(), $b->fresh()->position]);
+        $this->setujui($ed, $b->fresh());
+
+        // Layouter menukar posisi; satu posisi hanya untuk satu naskah.
+        $this->actingAs($lay)->post("/layout/naskah/{$b->id}/pindah", ['page' => 7, 'position' => 'hl'])->assertRedirect('/layout?hal=7');
+        $this->assertSame(['kanan', 'hl'], [$a->fresh()->position, $b->fresh()->position]);
+        $this->get('/layout?hal=7')->assertOk()->assertSee('2/5');
+        $z = new \ZipArchive;
+        $z->open($this->get('/layout/unduh?hal=7')->baseResponse->getFile()->getPathname());
+        $this->assertNotFalse($z->locateName('H07_1-HL_Kampung-Kita_dua/H07_1-HL_Kampung-Kita_dua.docx'));
+
+        // Pindah halaman melepas posisi; cadangan juga.
+        $this->post("/layout/naskah/{$b->id}/pindah", ['page' => 6]);
+        $this->assertNull($b->fresh()->position);
+        $this->actingAs($ed)->post("/editor/{$a->id}/cadangan");
+        $this->assertNull($a->fresh()->position);
+        $this->actingAs($lay)->post("/layout/naskah/{$a->id}/pindah", ['page' => 1, 'position' => 'bawah']);
+        $this->assertSame([1, 'bawah', false], [$a->fresh()->pageNo(), $a->fresh()->position, $a->fresh()->reserve]);
+    }
+
     public function test_semua_halaman_terbuka(): void
     {
         $this->seed(\Database\Seeders\ContohSeeder::class);

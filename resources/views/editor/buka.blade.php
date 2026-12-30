@@ -6,7 +6,7 @@
 @php($lain = $a->status === 'diperiksa' && $a->editor_id && $a->editor_id !== auth()->id())
 @php($bisa = in_array($a->status, ['diperiksa', 'siap', 'dilayout'], true) && ! $lain)
 @if($lain)<div class="pesan baris antara bungkus">Naskah ini sedang diperiksa {{ $a->editor->name }}.<form method="post" action="/editor/{{ $a->id }}/ambil">@csrf<button class="tbl kc" data-tanya="Ambil alih pemeriksaan dari {{ $a->editor->name }}?">Ambil alih</button></form></div>@endif
-<form method="post" action="/editor/{{ $a->id }}" id="koreksi" class="kisi lebar-kanan" data-bisa="{{ $bisa ? 1 : 0 }}">@csrf @method('put')
+<form method="post" action="/editor/{{ $a->id }}" id="koreksi" class="kisi lebar-kanan" data-bisa="{{ $bisa ? 1 : 0 }}" data-terisi="{{ $terisi->toJson() }}">@csrf @method('put')
 <div class="tumpuk">
  <section class="kartu tumpuk">
   <div class="baris antara bungkus"><div class="tab" role="tablist"><button type="button" role="tab" aria-selected="true" data-tab="t-tulis">Koreksi</button><button type="button" role="tab" aria-selected="false" data-tab="t-beda">Perubahan</button><button type="button" role="tab" aria-selected="false" data-tab="t-asli">Naskah asli</button></div><span class="kecil redup"><span id="kata"></span><span id="tersimpan"></span></span></div>
@@ -21,7 +21,8 @@
  <section class="kartu tumpuk">
   <div class="baris bungkus"><span class="cip {{ $a->status }}">{{ $a->statusText() }}</span>@if($a->reserve)<span class="cip cadangan">Cadangan</span>@endif @if($a->late)<span class="cip">Terlambat</span>@endif</div>
   @if($a->source || $a->note)<div class="kecil">@if($a->source)<b>Narasumber:</b> {{ $a->source }}<br>@endif @if($a->note)<b>Catatan kontributor:</b> {{ $a->note }}@endif</div>@endif
-  <div><label for="rubric_id">Rubrik dan halaman</label><select class="in" id="rubric_id" name="rubric_id" @disabled(! $bisa)>@foreach($rubrik as $r)<option value="{{ $r->id }}" @selected($a->rubric_id === $r->id)>{{ $r->name }}, H{{ $r->pages() }}</option>@endforeach</select></div>
+  <div><label for="rubric_id">Rubrik</label><select class="in" id="rubric_id" name="rubric_id" @disabled(! $bisa)>@foreach($rubrik as $r)<option value="{{ $r->id }}" data-dari="{{ $r->page_from }}" data-sampai="{{ $r->page_to }}" @selected($a->rubric_id === $r->id)>{{ $r->name }}, H{{ $r->pages() }}</option>@endforeach</select></div>
+  @if($bisa && ! $a->reserve)<div class="tempat"><div><label for="page">Halaman</label><select class="in" id="page" name="page"><option value="{{ $a->pageNo() }}">{{ $a->pageNo() }}</option></select></div><div><label for="position">Posisi</label><select class="in" id="position" name="position"><option value="">Pilih posisi</option>@foreach(App\Models\Article::POSISI as $k => $t)<option value="{{ $k }}" @selected(old('position', $a->position) === $k)>{{ $t }}</option>@endforeach</select></div></div><p class="kecil redup" id="ket-posisi" role="status" hidden></p>@elseif($a->position)<p><b>Posisi:</b> {{ $a->placeText() }}</p>@endif
   @if($bisa && $a->status === 'diperiksa')
   <div><label for="editor_note">Catatan untuk kontributor</label><textarea class="in" id="editor_note" name="editor_note" maxlength="1000" placeholder="Wajib diisi saat minta revisi atau menolak">{{ old('editor_note') }}</textarea></div>
   <button class="tbl b penuh" formaction="/editor/{{ $a->id }}/putuskan" name="aksi" value="setuju">Setujui, kirim ke layouter</button>

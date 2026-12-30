@@ -2,6 +2,30 @@
   const f = document.getElementById('koreksi'), $ = i => document.getElementById(i);
   const hitung = () => $('kata').textContent = (f.body.value.trim().match(/\S+/g) || []).length + ' kata';
   hitung();
+
+  // Pilihan halaman mengikuti rubrik; posisi yang sudah terisi disebut naskahnya.
+  if ($('position')) {
+    const terisi = JSON.parse(f.dataset.terisi), hal = $('page'), pos = $('position'), awal = hal.value, nama = {};
+    [...pos.options].forEach(o => { nama[o.value] = o.textContent; });
+    const isiPosisi = () => {
+      const t = terisi[hal.value] || {};
+      [...pos.options].forEach(o => { o.textContent = nama[o.value] + (t[o.value] ? ' (terisi)' : ''); });
+      const k = $('ket-posisi'), j = t[pos.value];
+      k.hidden = !j; k.textContent = j ? 'Posisi ini dipakai "' + j + '". Kalau disimpan, keduanya bertukar tempat.' : '';
+    };
+    const isiHalaman = ganti => {
+      const o = f.rubric_id.selectedOptions[0], a = +o.dataset.dari, b = +o.dataset.sampai, d = new Set();
+      for (let i = a; i <= b; i++) d.add(i);
+      if (!ganti) d.add(+awal);
+      hal.replaceChildren(...[...d].sort((x, y) => x - y).map(i => new Option(i, i)));
+      hal.value = ganti ? a : awal;
+      if (ganti) pos.value = '';
+      isiPosisi();
+    };
+    f.rubric_id.addEventListener('change', () => isiHalaman(true));
+    hal.onchange = pos.onchange = isiPosisi;
+    isiHalaman(false);
+  }
   let kotor = false, tunda;
   if (f.dataset.bisa === '1') {
     f.addEventListener('input', e => {

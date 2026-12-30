@@ -85,7 +85,10 @@ class NaskahController extends Controller
                 $a->reserve = $t->amount > 0 && $r->user()->articles()->counted($bulan)->count() >= $t->amount;
                 $a->first_submitted_at = now();
             }
-            $a->fill(['status' => 'terkirim', 'edition_id' => $e->id, 'late' => $e->deadline->isPast(), 'submitted_at' => now(), 'content_changed_at' => now(), 'page' => null])->save();
+            // Hasil revisi tetap di tempat yang sudah dipilih editor, kecuali rubriknya diganti.
+            $rb = $a->rubric()->first();
+            if ($a->page && ($a->page < $rb->page_from || $a->page > $rb->page_to)) $a->fill(['page' => null, 'position' => null]);
+            $a->fill(['status' => 'terkirim', 'edition_id' => $e->id, 'late' => $e->deadline->isPast(), 'submitted_at' => now(), 'content_changed_at' => now()])->save();
             $a->versions()->create(['user_id' => $r->user()->id, 'kind' => 'kirim', 'title' => $a->title, 'body' => $a->body]);
             $a->log($ulang ? 'Mengirim hasil revisi' : 'Mengirim naskah', $a->note);
         });
