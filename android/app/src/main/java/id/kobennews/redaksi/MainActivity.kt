@@ -202,7 +202,7 @@ class MainActivity : Activity() {
 
     private fun cekVersi() = thread {
         try {
-            val h = Situs.buka(applicationContext, "/unduh/android.json")
+            val h = Situs.buka(applicationContext, "/unduh/android.json?t=${System.currentTimeMillis() / 600000}")
             val v = try { if (h.responseCode == 200) JSONObject(h.inputStream.bufferedReader().readText()) else return@thread } finally { h.disconnect() }
             if (v.optLong("kode") <= Situs.versi(applicationContext)) return@thread
             runOnUiThread {
