@@ -59,7 +59,7 @@ body.depan:before{background:#fff}
 .cip.siap,.cip.baik,.cip.hadir,.cip.disetujui{background:var(--b1);color:#0A4BB0}.cip.terkirim,.cip.diperiksa,.cip.cukup,.cip.izin,.cip.menunggu,.cip.cadangan{background:var(--k1);color:#6B4A00}.cip.revisi,.cip.ditolak,.cip.kurang,.cip.alpha{background:var(--m1);color:var(--merah)}.cip.selesai,.cip.sangat-baik,.cip.terbuka{background:var(--tinta);color:#fff}.cip.dilayout{background:var(--kuning)}
 .batang{height:9px;border-radius:5px;background:#E6EDFA;overflow:hidden}.batang i{display:block;height:100%;border-radius:5px;background:var(--biru)}.batang.k{background:var(--k1)}.batang.k i{background:var(--kuning)}.batang.g i{background:var(--tinta)}
 .pesan{border-radius:18px;padding:14px 18px;margin-bottom:16px;background:var(--b1);font-weight:600}.pesan.gagal{background:var(--m1);color:var(--merah)}
-.daftar{display:grid;gap:10px}.daftar>.kartu{padding:16px}
+.daftar{display:grid;gap:10px}.daftar>.kartu{padding:16px}@media(max-width:560px){.daftar>a.kartu.baris:has(.bungkus>:nth-child(2)){flex-wrap:wrap}.daftar>a.kartu.baris>.bungkus:has(>:nth-child(2)){width:100%;justify-content:flex-start!important;padding-left:56px}.daftar>a.kartu.baris:has(.bungkus>:nth-child(2))>.isi{flex:1 1 60%}}
 a.kartu{color:inherit;font-weight:inherit}a.kartu:not(.baris){display:block}a.kartu:hover{text-decoration:none;box-shadow:0 0 0 2px var(--b1)}
 .hal{width:46px;height:46px;flex:none;border-radius:14px;background:var(--b1);display:grid;place-items:center;font-weight:800;font-size:14px}
 .kartu.kosong,p.kosong,td.kosong{text-align:center;padding:36px 20px;color:var(--redup)}

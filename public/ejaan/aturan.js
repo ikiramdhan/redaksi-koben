@@ -25,6 +25,8 @@
       if (/^\p{Lu}/u.test(k) && sp.correct(k)) return true;
       k = k.toLowerCase().replace(/’/g, "'");
       if (sendiri.has(k) || sp.correct(k)) return true;
+      // Kamusnya tidak memuat semua bentuk pasif, misalnya "digelar".
+      if (k.startsWith('di') && KERJA.test(k.slice(2))) return true;
       const ulang = k.match(/^([a-z]+)-([a-z]+)$/);
       if (ulang) return kenal(ulang[1]) && kenal(ulang[2]);
       const akhir = k.match(/^([a-z]{3,})(nya|lah|kah|pun|ku|mu)$/);
