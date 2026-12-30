@@ -32,6 +32,7 @@ import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
@@ -45,6 +46,7 @@ import kotlin.concurrent.thread
 class MainActivity : Activity() {
     private lateinit var web: WebView
     private lateinit var luring: View
+    private lateinit var judulGalat: TextView
     private var galat = false
     private var pilih: ValueCallback<Array<Uri>>? = null
     private var artikelFoto: String? = null
@@ -207,12 +209,14 @@ class MainActivity : Activity() {
         } catch (e: Exception) { /* bukan hal penting, dicek lagi saat dibuka berikutnya */ }
     }
 
+    private fun tampilGalat(judul: Int) { galat = true; judulGalat.setText(judul); luring.visibility = View.VISIBLE }
+
     private fun layarLuring(): View {
         val d = resources.displayMetrics.density
         fun teks(id: Int, ukuran: Float, warna: Int, tebal: Boolean) = TextView(this).apply { setText(id); textSize = ukuran; setTextColor(getColor(warna)); gravity = Gravity.CENTER; if (tebal) typeface = android.graphics.Typeface.DEFAULT_BOLD; setPadding(0, 0, 0, (14 * d).toInt()) }
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setBackgroundColor(getColor(R.color.latar)); setPadding((32 * d).toInt(), 0, (32 * d).toInt(), 0); visibility = View.GONE; isClickable = true
-            addView(teks(R.string.luring_judul, 24f, R.color.tinta, true)); addView(teks(R.string.luring_isi, 16f, R.color.redup, false))
+            judulGalat = teks(R.string.luring_judul, 24f, R.color.tinta, true); addView(judulGalat); addView(teks(R.string.luring_isi, 16f, R.color.redup, false))
             addView(Button(context).apply { setText(R.string.coba_lagi); isAllCaps = false; textSize = 16f; setOnClickListener { galat = false; web.reload() } }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
         }
     }
@@ -225,7 +229,11 @@ class MainActivity : Activity() {
         }
 
         override fun onReceivedError(v: WebView, r: WebResourceRequest, e: WebResourceError) {
-            if (r.isForMainFrame) { galat = true; luring.visibility = View.VISIBLE }
+            if (r.isForMainFrame) tampilGalat(R.string.luring_judul)
+        }
+
+        override fun onReceivedHttpError(v: WebView, r: WebResourceRequest, h: WebResourceResponse) {
+            if (r.isForMainFrame && h.statusCode >= 500) tampilGalat(R.string.server_judul)
         }
 
         override fun onPageStarted(v: WebView, url: String?, i: android.graphics.Bitmap?) { galat = false }
