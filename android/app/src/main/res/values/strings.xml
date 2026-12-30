@@ -2,6 +2,7 @@
 <resources>
     <string name="app_name">Redaksi Koben</string>
     <string name="luring_judul">Tidak ada internet</string>
+    <string name="server_judul">Server sedang bermasalah</string>
     <string name="luring_isi">Tulisan dan foto yang belum terkirim tetap aman di ponsel ini.</string>
     <string name="coba_lagi">Coba lagi</string>
 </resources>
