@@ -6,7 +6,7 @@ def foto(n): sh(f'adb exec-out screencap -p > hasil/{n}.png')
 def lapor(n,ok,d=''): catat.append(ok); print('OK   ' if ok else 'GAGAL',n,str(d)[:300],flush=True)
 srv=None
 def nyala():
-    global srv; srv=sp.Popen('exec php -S 127.0.0.1:8010 -t public vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php',shell=True,stdout=sp.DEVNULL,stderr=sp.DEVNULL,env={**os.environ,'PHP_CLI_SERVER_WORKERS':'4'}); time.sleep(2)
+    global srv; srv=sp.Popen('cd public && exec php -S 127.0.0.1:8010 ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php',shell=True,stdout=sp.DEVNULL,stderr=sp.DEVNULL,env={**os.environ,'PHP_CLI_SERVER_WORKERS':'4'}); time.sleep(2)
 def mati(): sh('pkill -f 127.0.0.1:8010'); time.sleep(1)
 def ketuk(*teks,t=12):
     a=time.time()
@@ -46,7 +46,7 @@ def masuk(h,e):
     h.ke('http://localhost:8010/masuk'); h.js(f"email.value='{e}@contoh.test';password.value='contoh-koben';document.querySelector('form').submit()"); time.sleep(4); return h.js('location.pathname')
 def geo(la,lo): sh(f'adb emu geo fix {lo} {la}')
 try:
-    nyala(); sh('adb reverse tcp:8010 tcp:8010'); print(sh('adb install android/app/build/outputs/apk/release/app-release.apk'))
+    nyala(); print('server',sh('curl -s -o /dev/null -w %{http_code} http://localhost:8010/masuk'));sh('adb reverse tcp:8010 tcp:8010'); print(sh('adb install android/app/build/outputs/apk/release/app-release.apk'))
     sh('adb logcat -c'); adb(f'am start -n {P}/.MainActivity'); time.sleep(12); foto('1-login'); h=Hal()
     lapor('halaman login terbuka',h.js('location.pathname')=='/masuk',h.js('location.href')); lapor('penanda aplikasi',' RedaksiKoben/' in h.js('navigator.userAgent'))
     p=masuk(h,'rina'); lapor('masuk',p=='/',p)
