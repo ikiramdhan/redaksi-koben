@@ -77,9 +77,9 @@ try:
     adb('input keyevent 3'); time.sleep(2); adb(f'am kill {P}'); time.sleep(2); lapor('aplikasi sudah tertutup',adb('pidof '+P).strip()=='')
     nyala(); adb(f'cmd jobscheduler run -f {P} 1'); time.sleep(8); n2=db(f'select count(*) from article_photos where article_id={aid}')[0][0]; lapor('unggah lanjut saat aplikasi tertutup',n2==n1+1,(n1,n2))
     d=adb('dumpsys notification --noredact'); lapor('pemberitahuan unggah selesai','Unggahan selesai' in d)
-    sh("php artisan tinker --execute=\"\\App\\Models\\User::where('email','rina@contoh.test')->first()->notifs()->create(['title'=>'Naskah perlu revisi','body'=>'Tambahkan nama narasumber.','url'=>'/naskah'])\"")
-    adb(f'cmd jobscheduler run -f {P} 2'); time.sleep(6); d=adb('dumpsys notification --noredact'); lapor('notifikasi masuk saat aplikasi tertutup','Naskah perlu revisi' in d, db('select max(id) from notifs') )
-    adb('cmd statusbar expand-notifications'); time.sleep(2); foto('11-notif'); ketuk('Naskah perlu revisi'); time.sleep(7); foto('12-dari-notif'); h=Hal(); lapor('ketuk notifikasi membuka halaman',h.js('location.pathname')=='/naskah',h.js('location.pathname'))
+    c=sqlite3.connect('database/uji.sqlite'); uid=c.execute("select id from users where email='rina@contoh.test'").fetchone()[0]; c.execute("insert into notifs(user_id,title,body,url,created_at,updated_at) values(?,?,?,?,datetime('now'),datetime('now'))",(uid,'Naskah perlu revisi','Tambahkan nama narasumber.','/naskah')); c.commit(); c.close(); print(db('select id,user_id,title from notifs'))
+    print('job2',sh(f'adb shell cmd jobscheduler run -f {P} 2 2>&1')); time.sleep(6); d=adb('dumpsys notification --noredact'); lapor('notifikasi masuk saat aplikasi tertutup','Naskah perlu revisi' in d, db('select max(id) from notifs') )
+    adb('cmd statusbar expand-notifications'); time.sleep(2); foto('11-notif'); print('ketuk',ketuk('Naskah perlu revisi')); time.sleep(7); foto('12-dari-notif'); h=Hal(); lapor('ketuk notifikasi membuka halaman',h.js('location.pathname')=='/naskah',h.js('location.pathname'))
     h.js("KobenAndroid.cetak('Uji')"); time.sleep(6); foto('13-cetak'); lapor('cetak terbuka','printspooler' in adb('dumpsys activity activities | grep -m1 topResumedActivity')); adb('input keyevent 4'); time.sleep(2)
     h.js("setTimeout(()=>{window.__c=confirm('Hapus foto ini?')},100)"); time.sleep(2); foto('14-tanya'); lapor('kotak konfirmasi',ketuk('Ya') is not None and h.js('window.__c')is True)
     # Lokasi tiruan memakai akun lain.
