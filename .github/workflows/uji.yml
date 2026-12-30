@@ -1,0 +1,52 @@
+name: Uji Android
+on: { push: { branches: [uji-android] } }
+permissions: { contents: write }
+jobs:
+  uji:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v3
+        with: { gradle-version: '8.7' }
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: '8.3', extensions: 'gd, sqlite3, pdo_sqlite, zip, exif, intl' }
+      - name: Server uji
+        run: |
+          composer install -q --no-interaction
+          cp .env.example .env
+          sed -i -e 's/^APP_ENV=.*/APP_ENV=local/' -e 's/^APP_DEBUG=.*/APP_DEBUG=true/' -e 's#^APP_URL=.*#APP_URL=http://localhost:8010#' -e 's/^DB_CONNECTION=.*/DB_CONNECTION=sqlite/' -e "s#^DB_DATABASE=.*#DB_DATABASE=$PWD/database/uji.sqlite#" -e 's/^SESSION_SECURE_COOKIE=.*/SESSION_SECURE_COOKIE=false/' .env
+          touch database/uji.sqlite
+          php artisan key:generate -q
+          php artisan migrate:fresh --seed --force
+      - name: APK uji
+        run: |
+          S=android/app/src/main
+          K=$S/java/id/kobennews/redaksi
+          sed -i 's/const val HOST = .*/const val HOST = "localhost"/; s#const val AWAL = .*#const val AWAL = "http://localhost:8010"#; s/scheme == "https"/scheme == "http"/' $K/Situs.kt
+          sed -i 's/usesCleartextTraffic="false"/usesCleartextTraffic="true"/; s#<uses-permission android:name="android.permission.CAMERA" />#&<uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />#' $S/AndroidManifest.xml
+          sed -i 's/web = WebView(this)/WebView.setWebContentsDebuggingEnabled(true); web = WebView(this)/; s/@JavascriptInterface fun versi()/@JavascriptInterface fun ujiFoto(a: String, u: String) { thread { Unggah.tambah(applicationContext, a, listOf(Uri.parse(u))) } }\n        &/' $K/MainActivity.kt
+          keytool -genkeypair -storetype PKCS12 -keystore /tmp/uji.p12 -storepass ujiujiuji -alias koben -keyalg RSA -validity 30 -dname CN=uji
+          cd android && KUNCI_FILE=/tmp/uji.p12 KUNCI_SANDI=ujiujiuji gradle --no-daemon :app:assembleRelease
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          pip install -q websocket-client
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-front emulated -camera-back emulated
+          script: python3 uji/uji.py
+      - if: always()
+        env: { GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
+        run: |
+          mkdir -p hasil && cp storage/logs/*.log hasil/ 2>/dev/null || true
+          tar czf hasil.tgz hasil
+          gh release delete uji -y --cleanup-tag || true
+          gh release create uji hasil.tgz --prerelease --title uji --notes uji --target "$GITHUB_SHA"
