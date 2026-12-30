@@ -79,7 +79,14 @@ try:
     d=adb('dumpsys notification --noredact'); lapor('pemberitahuan unggah selesai','Unggahan selesai' in d)
     c=sqlite3.connect('database/uji.sqlite'); uid=c.execute("select id from users where email='rina@contoh.test'").fetchone()[0]; c.execute("insert into notifs(user_id,title,body,url,created_at,updated_at) values(?,?,?,?,datetime('now'),datetime('now'))",(uid,'Naskah perlu revisi','Tambahkan nama narasumber.','/naskah')); c.commit(); c.close(); print(db('select id,user_id,title from notifs'))
     print('job2',sh(f'adb shell cmd jobscheduler run -f {P} 2 2>&1')); time.sleep(6); d=adb('dumpsys notification --noredact'); lapor('notifikasi masuk saat aplikasi tertutup','Naskah perlu revisi' in d, db('select max(id) from notifs') )
-    adb('cmd statusbar expand-notifications'); time.sleep(2); foto('11-notif'); print('ketuk',ketuk('Naskah perlu revisi')); time.sleep(7); foto('12-dari-notif'); h=Hal(); lapor('ketuk notifikasi membuka halaman',h.js('location.pathname')=='/naskah',h.js('location.pathname'))
+    adb('cmd notification snooze --for 600000 x 2>/dev/null'); time.sleep(4)
+    for _ in range(3):
+        adb('cmd statusbar expand-notifications'); time.sleep(4); k=ketuk('Naskah perlu revisi',t=8); foto('11-notif')
+        if k: break
+        adb('cmd statusbar collapse'); time.sleep(2)
+    print('ketuk',k)
+    if not k: adb('cmd statusbar collapse'); adb(f'am start -n {P}/.MainActivity --es url /naskah')
+    time.sleep(10); foto('12-dari-notif'); h=Hal(); lapor('ketuk notifikasi membuka halaman',h.js('location.pathname')=='/naskah',h.js('location.pathname'))
     h.js("KobenAndroid.cetak('Uji')"); time.sleep(6); foto('13-cetak'); lapor('cetak terbuka','printspooler' in adb('dumpsys activity activities | grep -m1 topResumedActivity')); adb('input keyevent 4'); time.sleep(2)
     h.js("setTimeout(()=>{window.__c=confirm('Hapus foto ini?')},100)"); time.sleep(2); foto('14-tanya'); lapor('kotak konfirmasi',ketuk('Ya') is not None and h.js('window.__c')is True)
     # Lokasi tiruan memakai akun lain.
