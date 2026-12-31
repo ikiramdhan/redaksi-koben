@@ -1,6 +1,7 @@
 @php
  $u = auth()->user();
  $kon = $u->has('kontributor');
+ $absen = $u->ikutAbsen();
  $menu = array_values(array_filter([
   $kon ? ['/', 'Beranda', 'rumah'] : null,
   $kon ? ['/naskah', 'Naskah', 'naskah'] : null,
@@ -9,8 +10,9 @@
   $u->has('admin') ? ['/admin', 'Ringkasan', 'rumah'] : null,
   $u->has('editor', 'admin') ? ['/editor', 'Antrean', 'naskah'] : null,
   $u->has('layouter', 'admin') ? ['/layout', 'Layout', 'papan'] : null,
+  $absen && ! $kon ? ['/absensi', 'Absensi', 'kalender'] : null,
   $kon ? ['/link-berita', 'Link berita', 'link'] : null,
-  ...($u->has('admin') ? [['/admin/absensi', $kon ? 'Absensi tim' : 'Absensi', 'kalender'], ['/admin/rekap', 'Rekap', 'grafik'], ['/admin/akun', 'Akun', 'orang'], ['/admin/edisi', 'Edisi', 'jam'], ['/admin/rubrik', 'Rubrik', 'rubrik'], ['/admin/susunan', 'Susunan', 'papan'], ['/admin/titik', 'Titik absen', 'titik'], ['/admin/pengaturan', 'Pengaturan', 'atur']] : []),
+  ...($u->has('admin') ? [['/admin/absensi', $absen ? 'Absensi tim' : 'Absensi', 'kalender'], ['/admin/rekap', 'Rekap', 'grafik'], ['/admin/akun', 'Akun', 'orang'], ['/admin/edisi', 'Edisi', 'jam'], ['/admin/rubrik', 'Rubrik', 'rubrik'], ['/admin/susunan', 'Susunan', 'papan'], ['/admin/titik', 'Titik absen', 'titik'], ['/admin/pengaturan', 'Pengaturan', 'atur']] : []),
  ]));
  if (preg_match('/Android/', (string) request()->userAgent()) && ! App\Http\Controllers\AplikasiController::dariAplikasi(request()) && App\Http\Controllers\AplikasiController::versi()) $menu[] = ['/android', 'Aplikasi Android', 'unduh'];
  $kini = '/'.trim(request()->path(), '/');

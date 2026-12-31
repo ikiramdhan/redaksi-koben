@@ -35,12 +35,15 @@ Route::middleware('auth')->group(function () {
     Route::get('/izin/{l}/lampiran', [AbsenController::class, 'lampiran']);
     Route::get('/foto/{p}', [NaskahController::class, 'lihatFoto']);
 
-    Route::middleware('peran:kontributor')->group(function () {
+    Route::middleware('peran:'.implode(',', App\Models\User::ABSEN))->group(function () {
         Route::get('/absen', [AbsenController::class, 'masuk']);
         Route::post('/absen/cek', [AbsenController::class, 'cek'])->middleware('throttle:30,1');
         Route::post('/absen/foto', [AbsenController::class, 'foto'])->middleware('throttle:15,1');
         Route::get('/absensi', [AbsenController::class, 'index']);
         Route::post('/izin', [AbsenController::class, 'izin']);
+    });
+
+    Route::middleware('peran:kontributor')->group(function () {
         Route::get('/naskah', [NaskahController::class, 'index']);
         Route::post('/naskah', [NaskahController::class, 'baru']);
         Route::get('/naskah/{a}', [NaskahController::class, 'buka'])->whereNumber('a');

@@ -32,15 +32,28 @@ class AdminController extends Controller
         return User::with('rubrics')->whereJsonContains('roles', 'kontributor')->where('active', true)->where('start_date', '<=', CarbonImmutable::parse($m.'-01')->endOfMonth())->orderBy('name')->get();
     }
 
+    /** Semua yang ikut absen: kontributor dan layouter. */
+    private function tim(string $m)
+    {
+        return User::with('rubrics')->where(function ($q) { foreach (User::ABSEN as $p) $q->orWhereJsonContains('roles', $p); })->where('active', true)->where('start_date', '<=', CarbonImmutable::parse($m.'-01')->endOfMonth())->orderBy('name')->get();
+    }
+
+    /** Layouter yang tidak merangkap kontributor. Mereka direkap kehadirannya saja, tanpa nilai naskah. */
+    private function layouter(string $m)
+    {
+        return $this->tim($m)->reject(fn ($u) => $u->has('kontributor'))->values();
+    }
+
     public function index()
     {
         $m = now()->format('Y-m');
-        $orang = $this->kontributor($m)->map(fn ($u) => ['u' => $u, 'p' => Performa::hitung($u, $m), 'h' => Kehadiran::hariIni($u)]);
+        $orang = $this->kontributor($m)->map(fn ($u) => ['u' => $u, 'p' => Performa::hitung($u, $m)]);
         $e = Edition::current();
         $bulan = Article::counted($m);
 
         return view('admin.index', [
             'orang' => $orang->sortByDesc(fn ($x) => $x['p']['nilai'] ?? -1)->values(), 'e' => $e, 'belum' => $e ? Pengingat::belumKirim($e) : collect(),
+            'hariIni' => $this->tim($m)->map(fn ($u) => ['u' => $u, 'h' => Kehadiran::hariIni($u)]),
             'status' => (clone $bulan)->selectRaw('status, count(*) n')->groupBy('status')->pluck('n', 'status'),
             'rubrik' => Rubric::orderBy('page_from')->get()->map(fn ($r) => ['nama' => $r->name, 'n' => (clone $bulan)->where('rubric_id', $r->id)->count()]),
             'izin' => Leave::with('user')->where('status', 'menunggu')->orderBy('from')->get(),
@@ -158,7 +171,7 @@ class AdminController extends Controller
 
     // Titik absen
 
-    public function titik() { return view('admin.titik', ['daftar' => Location::with('users')->orderBy('name')->get(), 'orang' => User::whereJsonContains('roles', 'kontributor')->where('active', true)->orderBy('name')->get()]); }
+    public function titik() { return view('admin.titik', ['daftar' => Location::with('users')->orderBy('name')->get(), 'orang' => $this->tim('2099-12')]); }
 
     public function simpanTitik(Request $r, ?Location $x = null)
     {
@@ -210,7 +223,7 @@ class AdminController extends Controller
         $t = rescue(fn () => CarbonImmutable::createFromFormat('Y-m-d', (string) $r->tanggal)->startOfDay(), CarbonImmutable::today(), false);
 
         return view('admin.absensi', [
-            't' => $t, 'daftar' => $this->kontributor($t->format('Y-m'))->map(fn ($u) => ['u' => $u] + Kehadiran::bulan($u, $t->format('Y-m'))[$t->toDateString()]),
+            't' => $t, 'daftar' => $this->tim($t->format('Y-m'))->map(fn ($u) => ['u' => $u] + Kehadiran::bulan($u, $t->format('Y-m'))[$t->toDateString()]),
             'izin' => Leave::with('user')->orderByRaw("case status when 'menunggu' then 0 else 1 end")->latest('from')->take(20)->get(),
             'libur' => Holiday::where('date', '>=', today()->subMonth())->orderBy('date')->get(),
             'catatan' => AuditLog::with('user')->where('action', 'like', 'Koreksi absensi%')->latest('id')->take(10)->get(),
@@ -275,12 +288,12 @@ class AdminController extends Controller
         for ($i = 5; $i >= 0; $i--) {
             $x = $a->subMonths($i);
             $h = 0; $t = 0;
-            foreach ($this->kontributor($x->format('Y-m')) as $u) { $n = Performa::hitung($u, $x->format('Y-m'))['hadir']; $h += $n['hadir']; $t += $n['dihitung']; }
+            foreach ($this->tim($x->format('Y-m')) as $u) { $n = Performa::hitung($u, $x->format('Y-m'))['hadir']; $h += $n['hadir']; $t += $n['dihitung']; }
             $tren[] = ['b' => $x, 'n' => $t ? round($h / $t * 100, 1) : null];
         }
 
         return view('admin.rekap', [
-            'm' => $m, 'orang' => $orang, 'terkunci' => MonthlyScore::where('month', $m)->exists(), 'bolehKunci' => $m < now()->format('Y-m'),
+            'm' => $m, 'orang' => $orang, 'layouter' => $this->layouter($m)->map(fn ($u) => ['u' => $u, 'h' => Performa::hitung($u, $m)['hadir']]), 'terkunci' => MonthlyScore::where('month', $m)->exists(), 'bolehKunci' => $m < now()->format('Y-m'),
             'jam' => collect(range(0, 23))->mapWithKeys(fn ($j) => [$j => $hadir->filter(fn ($x) => $x->checked_at->hour === $j)->count()]),
             'rubrik' => Rubric::orderBy('page_from')->get()->map(fn ($x) => ['nama' => $x->name, 'n' => Article::counted($m)->where('rubric_id', $x->id)->count()]), 'tren' => $tren,
         ]);
@@ -292,7 +305,7 @@ class AdminController extends Controller
         abort_unless($m < now()->format('Y-m'), 422, 'Bulan ini belum berakhir.');
         abort_if(MonthlyScore::where('month', $m)->exists(), 422, 'Bulan ini sudah dikunci.');
         DB::transaction(function () use ($m, $r) {
-            foreach ($this->kontributor($m) as $u) {
+            foreach ($this->tim($m) as $u) {
                 $p = Performa::hitung($u, $m);
                 unset($p['terkunci'], $p['sementara']);
                 MonthlyScore::create(['user_id' => $u->id, 'month' => $m, 'data' => $p, 'locked_by' => $r->user()->id, 'locked_at' => now()]);
@@ -306,10 +319,14 @@ class AdminController extends Controller
     public function unduhRekap(Request $r)
     {
         $m = AbsenController::bulan($r);
-        $b = [['Kontributor', 'Rubrik', 'Naskah', 'Target', 'Disetujui', 'Sudah tayang', 'Hadir', 'Izin', 'Alpha', 'Nilai naskah', 'Nilai link', 'Nilai hadir', 'Performa', 'Kategori']];
+        $b = [['Nama', 'Peran', 'Rubrik', 'Naskah', 'Target', 'Disetujui', 'Sudah tayang', 'Hadir', 'Izin', 'Alpha', 'Nilai naskah', 'Nilai link', 'Nilai hadir', 'Performa', 'Kategori']];
         foreach ($this->kontributor($m) as $u) {
             $p = Performa::hitung($u, $m);
-            $b[] = [$u->name, $u->rubrics->pluck('name')->implode(', '), $p['naskah'], $p['target'], $p['setuju'], $p['tayang'], $p['hadir']['hadir'], $p['hadir']['izin'], $p['hadir']['alpha'], $p['n_naskah'], $p['n_link'], $p['n_hadir'], $p['nilai'], $p['kategori']];
+            $b[] = [$u->name, $u->rolesText(), $u->rubrics->pluck('name')->implode(', '), $p['naskah'], $p['target'], $p['setuju'], $p['tayang'], $p['hadir']['hadir'], $p['hadir']['izin'], $p['hadir']['alpha'], $p['n_naskah'], $p['n_link'], $p['n_hadir'], $p['nilai'], $p['kategori']];
+        }
+        foreach ($this->layouter($m) as $u) {
+            $h = Performa::hitung($u, $m)['hadir'];
+            $b[] = [$u->name, $u->rolesText(), null, null, null, null, null, $h['hadir'], $h['izin'], $h['alpha'], null, null, null, null, null];
         }
 
         return response(Berkas::xlsx('Rekap '.$m, $b), 200, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition' => 'attachment; filename="Rekap-Koben-'.$m.'.xlsx"']);

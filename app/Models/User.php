@@ -11,6 +11,9 @@ class User extends Authenticatable
 
     public const ROLES = ['kontributor' => 'Kontributor', 'editor' => 'Editor', 'layouter' => 'Layouter', 'admin' => 'Admin'];
 
+    /** Peran yang ikut absen. */
+    public const ABSEN = ['kontributor', 'layouter'];
+
     protected $fillable = ['name', 'email', 'password', 'roles', 'work_days', 'start_date', 'active', 'android_only'];
 
     protected $hidden = ['password', 'remember_token'];
@@ -27,6 +30,8 @@ class User extends Authenticatable
     public function notifs() { return $this->hasMany(Notif::class); }
 
     public function has(string ...$roles): bool { return (bool) array_intersect($roles, $this->roles ?? []); }
+
+    public function ikutAbsen(): bool { return $this->has(...self::ABSEN); }
 
     public function rolesText(): string
     {

@@ -2,6 +2,7 @@
 @section('judul', $e ? 'Papan layout Edisi '.$e->number : 'Papan layout')
 @section('sub', $e ? '12 halaman, '.($aktif ? ($e->deadline->isFuture() ? 'deadline naskah '.$e->deadlineText() : $e->weekText()) : 'sudah selesai') : '')
 @section('isi')
+@include('partials.belum-absen')
 @if(! $e)<div class="kartu kosong">Belum ada edisi yang dibuka admin.</div>@else
 @php($h = $hal[$pilih])
 @php($penuh = $h['naskah']->whereNotNull('position')->keyBy('position'))

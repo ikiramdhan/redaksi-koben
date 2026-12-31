@@ -294,6 +294,37 @@ class AlurTest extends TestCase
         $this->get('/admin/rekap/unduh?bulan=2026-11')->assertOk();
     }
 
+    public function test_layouter_ikut_absen_tanpa_nilai_naskah(): void
+    {
+        Carbon::setTestNow('2027-01-05 10:00:00');
+        Location::create(['name' => 'DIKP', 'lat' => -6.1712008, 'lng' => 106.6404784, 'radius' => 30, 'for_all' => true, 'active' => true]);
+        $l = $this->orang(['layouter'], [], 0, 0, ['name' => 'Afri', 'work_days' => [1, 2, 3, 4, 5], 'start_date' => '2027-01-04']);
+        $admin = $this->orang(['admin'], [], 0, 0, ['name' => 'Bos', 'work_days' => []]);
+        $editor = $this->orang(['editor'], [], 0, 0, ['work_days' => []]);
+
+        $this->actingAs($editor)->get('/absen')->assertForbidden();
+        $this->actingAs($admin)->get('/absensi')->assertForbidden();
+        $this->actingAs($l)->get('/layout')->assertOk()->assertSee('Kamu belum absen hari ini')->assertSee('href="/absensi"', false);
+        $this->get('/naskah')->assertForbidden();
+        $this->get('/absen')->assertOk()->assertSee('DIKP');
+        $hp = ['User-Agent' => 'Mozilla/5.0 (Linux; Android 14) Mobile'];
+        $this->postJson('/absen/cek', ['lat' => -6.1712008, 'lng' => 106.6404784, 'akurasi' => 8], $hp)->assertOk();
+        $this->post('/absen/foto', ['foto' => UploadedFile::fake()->image('a.jpg', 600, 800)], $hp + ['Accept' => 'application/json'])->assertOk();
+        $this->get('/layout')->assertDontSee('Kamu belum absen hari ini');
+        $this->get('/absensi')->assertOk();
+        $this->post('/izin', ['type' => 'izin', 'from' => '2027-01-06', 'to' => '2027-01-06', 'reason' => 'Urusan keluarga'])->assertRedirect('/absensi');
+
+        $this->actingAs($admin)->get('/admin/absensi?tanggal=2027-01-05')->assertSee('Afri')->assertSee('Hadir');
+        $this->get('/admin/absensi?tanggal=2027-01-04')->assertSee('Alpha');
+        $this->get('/admin/titik')->assertSee('Afri');
+        $this->get('/admin/rekap')->assertOk()->assertSee('Kehadiran layouter')->assertSeeInOrder(['Afri', 'Hadir', '1', 'alpha', '1']);
+        $this->get('/admin/rekap/unduh')->assertOk();
+        $this->get('/admin')->assertOk();
+        Carbon::setTestNow('2027-02-01 10:00:00');
+        $this->post('/admin/rekap/kunci?bulan=2027-01')->assertSessionHas('ok');
+        $this->get('/admin/rekap?bulan=2027-01')->assertOk()->assertSee('Kehadiran layouter');
+    }
+
     public function test_deadline_selasa_diingatkan_mulai_jumat_dan_harinya_bisa_diubah(): void
     {
         $e = Edition::create(['number' => 1, 'deadline' => '2027-01-19 17:00:00']);
