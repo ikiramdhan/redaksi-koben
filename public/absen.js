@@ -5,28 +5,58 @@
   const kata = (j, k) => { $('status').textContent = j; $('ket').textContent = k; };
   const sibuk = b => { cek.disabled = b; cek.textContent = b ? 'Membaca lokasi…' : 'Cek lokasi saya'; };
 
-  // Baca GPS beberapa detik, pakai hasil yang paling akurat.
-  const lokasi = () => new Promise((ok, gagal) => {
-    // Di aplikasi Android, lokasi dibaca langsung dari ponsel supaya lokasi tiruan ketahuan.
-    if (window.KobenAndroid) {
-      const dengar = ({ detail: d }) => {
-        if (d.sementara) return kata('Membaca lokasi', 'Akurasi ± ' + Math.round(d.accuracy) + ' m. Diam sebentar supaya lebih tepat.');
-        removeEventListener('koben:lokasi', dengar);
-        d.kode ? gagal({ code: d.kode }) : ok(d);
-      };
-      addEventListener('koben:lokasi', dengar);
-      return KobenAndroid.lokasi();
-    }
+  const lapor = a => kata('Membaca lokasi', 'Akurasi ± ' + Math.round(a) + ' m. Diam sebentar supaya lebih tepat.');
+
+  // Lokasi dari peramban. Pakai hasil yang paling akurat selama terbuka.
+  const pantau = (tiba, galat) => {
+    let w, ulang, tutup;
+    const mulai = () => { w = navigator.geolocation.watchPosition(p => tiba(p.coords), e => {
+      // Di aplikasi, izin bisa ditolak sesaat karena dialog izin ponsel masih terbuka.
+      if (window.KobenAndroid && e.code === 1 && !tutup) { navigator.geolocation.clearWatch(w); ulang = setTimeout(mulai, 1500); }
+      galat(e);
+    }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }); };
+    mulai();
+    return () => { tutup = true; clearTimeout(ulang); navigator.geolocation.clearWatch(w); };
+  };
+
+  const lokasiWeb = () => new Promise((ok, gagal) => {
     if (!navigator.geolocation) return gagal({ code: 2 });
     let baik, galat;
-    const selesai = () => { navigator.geolocation.clearWatch(w); clearTimeout(t); baik ? ok(baik) : gagal(galat || { code: 3 }); };
-    const w = navigator.geolocation.watchPosition(p => {
-      if (!baik || p.coords.accuracy < baik.accuracy) baik = p.coords;
-      kata('Membaca lokasi', 'Akurasi ± ' + Math.round(baik.accuracy) + ' m. Diam sebentar supaya lebih tepat.');
-      if (baik.accuracy <= 8) selesai();
-    }, e => { galat = e; if (e.code === 1) selesai(); }, { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
-    const t = setTimeout(selesai, 12000);
+    const selesai = () => { henti(); clearTimeout(t); baik ? ok(baik) : gagal(galat || { code: 3 }); };
+    const t = setTimeout(selesai, 15000);
+    const henti = pantau(c => {
+      if (!baik || c.accuracy < baik.accuracy) baik = c;
+      lapor(baik.accuracy);
+      if (baik.accuracy <= 8) setTimeout(selesai);
+    }, e => { galat = e; if (e.code === 1) setTimeout(selesai); });
   });
+
+  // Di aplikasi Android ada dua sumber sekaligus. Ponsel memberi tahu kalau lokasinya tiruan,
+  // sedangkan lokasi Google lebih kuat di dalam gedung karena ikut membaca Wi-Fi.
+  const lokasiAplikasi = () => new Promise((ok, gagal) => {
+    let web, asli, t, henti = () => {};
+    const selesai = () => {
+      henti(); clearTimeout(t);
+      const c = [asli, web].filter(Boolean).sort((a, b) => a.accuracy - b.accuracy)[0];
+      c ? ok({ latitude: c.latitude, longitude: c.longitude, accuracy: c.accuracy, tiruan: asli?.tiruan }) : gagal({ code: 3 });
+    };
+    const dengar = ({ detail: d }) => {
+      if (d.sementara) return lapor(Math.min(d.accuracy, web?.accuracy ?? Infinity));
+      removeEventListener('koben:lokasi', dengar);
+      if (d.kode === 1 || d.kode === 2) { henti(); return gagal({ code: d.kode }); }
+      if (!d.kode) asli = d;
+      // Ponsel tidak mendapat lokasi sama sekali: beri lokasi Google sedikit waktu lagi.
+      asli || web ? selesai() : t = setTimeout(selesai, 8000);
+    };
+    addEventListener('koben:lokasi', dengar);
+    KobenAndroid.lokasi();
+    if (navigator.geolocation) henti = pantau(c => {
+      if (!web || c.accuracy < web.accuracy) web = c;
+      if (t) selesai(); else lapor(web.accuracy);
+    }, () => {});
+  });
+
+  const lokasi = () => window.KobenAndroid ? lokasiAplikasi() : lokasiWeb();
 
   cek.onclick = async () => {
     sibuk(true);
@@ -41,7 +71,8 @@
       kata('Lokasi cocok', d.jarak + ' m dari ' + d.titik + '. Lanjut foto wajah.');
       await kamera();
     } catch (e) {
-      kata('Lokasi tidak terbaca', e.code === 1 ? window.KobenAndroid ? 'Izin lokasi ditolak. Buka Pengaturan ponsel, Aplikasi, Redaksi Koben, lalu izinkan lokasi yang akurat.' : 'Izin lokasi ditolak. Izinkan lokasi untuk situs ini di pengaturan peramban, lalu coba lagi.' : navigator.onLine ? 'Nyalakan GPS, pindah ke tempat terbuka, lalu coba lagi.' : 'Tidak ada internet. Absen membutuhkan internet.');
+      kirim('/absen/gagal', 'POST', { kode: e.code || 0 }).catch(() => {});
+      kata('Lokasi tidak terbaca', e.code === 1 ? window.KobenAndroid ? 'Izin lokasi ditolak. Buka Pengaturan ponsel, Aplikasi, Redaksi Koben, lalu izinkan lokasi yang akurat.' : 'Izin lokasi ditolak. Izinkan lokasi untuk situs ini di pengaturan peramban, lalu coba lagi.' : navigator.onLine ? 'Nyalakan lokasi dan Wi-Fi ponsel, mendekat ke jendela, lalu coba lagi.' : 'Tidak ada internet. Absen membutuhkan internet.');
     } finally { sibuk(false); }
   };
 

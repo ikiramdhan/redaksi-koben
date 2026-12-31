@@ -38,6 +38,7 @@ Route::middleware('auth')->group(function () {
     Route::middleware('peran:'.implode(',', App\Models\User::ABSEN))->group(function () {
         Route::get('/absen', [AbsenController::class, 'masuk']);
         Route::post('/absen/cek', [AbsenController::class, 'cek'])->middleware('throttle:30,1');
+        Route::post('/absen/gagal', [AbsenController::class, 'gagal'])->middleware('throttle:30,1');
         Route::post('/absen/foto', [AbsenController::class, 'foto'])->middleware('throttle:15,1');
         Route::get('/absensi', [AbsenController::class, 'index']);
         Route::post('/izin', [AbsenController::class, 'izin']);

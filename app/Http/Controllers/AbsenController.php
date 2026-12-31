@@ -10,6 +10,7 @@ use App\Support\Notify;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -61,18 +62,35 @@ class AbsenController extends Controller
         $titik = Kehadiran::titik($r->user());
         if ($titik->isEmpty()) return response()->json(['ok' => false, 'pesan' => 'Admin belum mengisi titik absen.'], 422);
         if ($d['akurasi'] > self::AKURASI) {
-            return response()->json(['ok' => false, 'akurasi' => (int) round($d['akurasi']), 'pesan' => 'Sinyal lokasi belum akurat (± '.round($d['akurasi']).' m). Pindah ke tempat terbuka, lalu coba lagi.'], 422);
+            self::catatGagal($r, 'akurasi '.round($d['akurasi']).' m');
+            return response()->json(['ok' => false, 'akurasi' => (int) round($d['akurasi']), 'pesan' => 'Sinyal lokasi belum akurat (± '.round($d['akurasi']).' m). Nyalakan Wi-Fi ponsel, mendekat ke jendela, lalu coba lagi.'], 422);
         }
         $dekat = $titik->map(fn ($t) => ['t' => $t, 'j' => Kehadiran::jarak($d['lat'], $d['lng'], $t->lat, $t->lng)])
             ->sortBy(fn ($x) => $x['j'] - $x['t']->radius)->first();
         $j = (int) ceil($dekat['j']);
         $info = ['titik' => $dekat['t']->name, 'jarak' => $j, 'radius' => $dekat['t']->radius, 'akurasi' => (int) round($d['akurasi'])];
         if ($dekat['j'] > $dekat['t']->radius) {
+            self::catatGagal($r, 'jarak '.$j.' m dari '.$dekat['t']->name.', akurasi '.$info['akurasi'].' m');
             return response()->json($info + ['ok' => false, 'luar' => true, 'pesan' => 'Kamu '.number_format($j, 0, ',', '.').' m dari '.$dekat['t']->name.'. Absen baru bisa di dalam '.$dekat['t']->radius.' m.'], 422);
         }
         $r->session()->put('absen', ['id' => $dekat['t']->id, 'nama' => $dekat['t']->name, 'lat' => $d['lat'], 'lng' => $d['lng'], 'akurasi' => $info['akurasi'], 'jarak' => $j, 'sumber' => $aplikasi ? 'android' : 'web', 'sampai' => now()->addMinutes(3)->timestamp]);
 
         return response()->json($info + ['ok' => true]);
+    }
+
+    /** Ponsel tidak memberi lokasi sama sekali. */
+    public function gagal(Request $r)
+    {
+        $d = $r->validate(['kode' => 'required|integer|between:0,9']);
+        self::catatGagal($r, [1 => 'izin lokasi ditolak', 2 => 'lokasi ponsel mati atau tidak tersedia', 3 => 'lokasi tidak didapat sampai waktu habis'][$d['kode']] ?? 'galat lain');
+
+        return response()->noContent();
+    }
+
+    /** Catatan 14 hari untuk mencari penyebab absen gagal. Koordinatnya tidak disimpan. */
+    private static function catatGagal(Request $r, string $sebab): void
+    {
+        rescue(fn () => Log::build(['driver' => 'daily', 'path' => storage_path('logs/absen.log'), 'days' => 14])->info($r->user()->name.': '.$sebab, ['lewat' => AplikasiController::dariAplikasi($r) ? 'aplikasi' : 'web', 'ponsel' => mb_substr((string) $r->userAgent(), 0, 120)]));
     }
 
     /** Langkah 2: absen baru tercatat setelah foto wajah diterima. */
