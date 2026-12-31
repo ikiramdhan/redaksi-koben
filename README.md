@@ -45,7 +45,7 @@ Tes: `php artisan test`.
 
 ## Yang berjalan otomatis
 
-- `koben:pengingat` tiap menit: pengingat deadline H-2, H-1, hari-H, dan daftar yang belum mengirim.
+- `koben:pengingat` tiap menit: pengingat deadline H-2 (Jumat kalau jatuh di akhir pekan), H-1, hari-H, dan daftar yang belum mengirim.
 - `koben:hapus-foto` tiap malam: foto absen lebih dari 90 hari.
 - `koben:cadangkan` tiap malam: cadangan database 14 hari terakhir di `storage/app/cadangan`.
 

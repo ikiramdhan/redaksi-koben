@@ -323,7 +323,7 @@ class AdminController extends Controller
     {
         $d = $r->validate([
             'bobot_naskah' => 'required|integer|between:0,100', 'bobot_link' => 'required|integer|between:0,100', 'bobot_hadir' => 'required|integer|between:0,100',
-            'jam_deadline' => 'required|date_format:H:i', 'ingat_h2' => 'required|date_format:H:i', 'ingat_h1' => 'required|date_format:H:i', 'ingat_h0' => 'required|date_format:H:i', 'geser_hijriah' => 'required|integer|between:-3,3',
+            'hari_deadline' => 'required|integer|between:1,5', 'jam_deadline' => 'required|date_format:H:i', 'ingat_h2' => 'required|date_format:H:i', 'ingat_h1' => 'required|date_format:H:i', 'ingat_h0' => 'required|date_format:H:i', 'geser_hijriah' => 'required|integer|between:-3,3',
         ]);
         abort_unless($d['bobot_naskah'] + $d['bobot_link'] + $d['bobot_hadir'] === 100, 422, 'Jumlah ketiga bobot harus 100.');
         $lama = [];

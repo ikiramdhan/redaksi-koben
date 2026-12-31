@@ -21,7 +21,7 @@ class ContohSeeder extends Seeder
         $buat('Admin Contoh', 'admin', ['admin']);
         $editor = $buat('Lina Hartati', 'editor', ['editor']);
         $loc = Location::create(['name' => 'Kantor Koben', 'lat' => -6.1702, 'lng' => 106.6403, 'radius' => 30]);
-        $dl = now()->isWednesday() ? now()->setTime(17, 0) : now()->next('Wednesday')->setTime(17, 0);
+        $dl = now()->isTuesday() ? now()->setTime(17, 0) : now()->next('Tuesday')->setTime(17, 0);
         $e = Edition::create(['number' => 46, 'deadline' => $dl]);
         $rubrik = Rubric::pluck('id', 'name');
         $judul = ['Bank sampah RW 05 Cibodas', 'Kopi rumahan tepi Cisadane', 'Posyandu remaja Karawaci', 'Gotong royong bersihkan parit', 'Kuliner malam Pasar Lama', 'Taman baca warga Periuk', 'Beasiswa santri dibuka lagi', 'Uji coba parkir digital Pasar Anyar', 'Turnamen futsal antar kelurahan'];

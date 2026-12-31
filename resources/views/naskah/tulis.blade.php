@@ -22,7 +22,7 @@
   <div><label for="source">Narasumber (opsional)</label><input class="in" id="source" name="source" maxlength="200" value="{{ old('source', $a->source) }}" placeholder="Nama dan jabatan"></div>
   <div><label for="note">Catatan untuk editor (opsional)</label><textarea class="in" id="note" name="note" maxlength="1000">{{ old('note', $a->note) }}</textarea></div>
  </section>
- @if($edisi)<section class="kartu gelap"><div class="kecil">Edisi {{ $edisi->number }}, terisi otomatis</div><h2>{{ $edisi->deadline->isFuture() ? 'Deadline '.$edisi->deadlineText() : $edisi->weekText() }}</h2></section>@endif
+ @if($edisi)<section class="kartu gelap"><div class="kecil">Edisi {{ $edisi->number }}, terisi otomatis</div><h2>{{ $edisi->deadline->isFuture() ? 'Deadline '.$edisi->deadlineText() : $edisi->weekText() }}</h2><p class="kecil">Kirim naskah setiap hari, jangan ditumpuk sampai deadline.</p></section>@endif
  <button class="tbl b penuh" style="min-height:58px;font-size:16px" id="kirim-naskah">{{ $a->status === 'revisi' ? 'Kirim ulang ke editor' : 'Kirim ke editor' }}</button>
  @if(! $a->first_submitted_at)<button type="submit" form="hapus" class="taut merah" data-tanya="Hapus draf ini beserta fotonya?">Hapus draf</button>@endif
 </div></form>

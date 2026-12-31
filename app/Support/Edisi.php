@@ -58,11 +58,11 @@ class Edisi
         return $baru;
     }
 
-    /** Rabu setelah deadline edisi ini, dan tidak pernah di masa lalu. */
+    /** Hari deadline mingguan setelah deadline edisi ini, dan tidak pernah di masa lalu. */
     public static function deadlineBerikut(Edition $e): \Illuminate\Support\Carbon
     {
         [$h, $m] = explode(':', Setelan::get('jam_deadline'));
-        $d = $e->deadline->copy()->next('Wednesday')->setTime((int) $h, (int) $m);
+        $d = $e->deadline->copy()->next((int) Setelan::get('hari_deadline'))->setTime((int) $h, (int) $m);
         while ($d->isPast()) $d->addWeek();
 
         return $d;

@@ -222,7 +222,7 @@ class AlurTest extends TestCase
         $this->post('/layout/selesaikan')->assertSessionHas('ok');
         $baru = Edition::current();
         $this->assertSame(47, $baru->number);
-        $this->assertSame('2027-01-06 17:00:00', $baru->deadline->toDateTimeString());
+        $this->assertSame('2027-01-05 17:00:00', $baru->deadline->toDateTimeString());
         $this->assertSame($baru->id, $cad->fresh()->edition_id);
         $this->assertSame($e->id, $a->fresh()->edition_id);
         $this->assertSame($baru->id, $this->kirimNaskah($u, 'Untuk 47')->edition_id);
@@ -292,6 +292,24 @@ class AlurTest extends TestCase
         $this->assertSame(1, MonthlyScore::count());
         $this->post("/admin/absensi/{$u->id}", ['date' => '2026-11-10', 'status' => 'hadir', 'reason' => 'x'])->assertSessionHas('gagal');
         $this->get('/admin/rekap/unduh?bulan=2026-11')->assertOk();
+    }
+
+    public function test_deadline_selasa_diingatkan_mulai_jumat_dan_harinya_bisa_diubah(): void
+    {
+        $e = Edition::create(['number' => 1, 'deadline' => '2027-01-19 17:00:00']);
+        $u = $this->orang();
+        Carbon::setTestNow('2027-01-15 09:00:00'); // Jumat, karena dua hari sebelumnya Minggu
+        $this->assertSame(['h2'], Pengingat::jalankan());
+        $this->assertStringContainsString('Selasa', $u->notifs()->latest('id')->first()->title);
+        Carbon::setTestNow('2027-01-17 09:00:00');
+        $this->assertSame([], Pengingat::jalankan());
+        Carbon::setTestNow('2027-01-18 09:00:00');
+        $this->assertSame(['h1'], Pengingat::jalankan());
+
+        $isi = ['bobot_naskah' => 50, 'bobot_link' => 20, 'bobot_hadir' => 30, 'jam_deadline' => '17:00', 'ingat_h2' => '09:00', 'ingat_h1' => '09:00', 'ingat_h0' => '08:00', 'geser_hijriah' => 0];
+        $this->assertSame('2027-01-26 17:00:00', \App\Support\Edisi::deadlineBerikut($e)->toDateTimeString());
+        $this->actingAs($this->orang(['admin']))->post('/admin/pengaturan', $isi + ['hari_deadline' => 4])->assertSessionHas('ok');
+        $this->assertSame('2027-01-21 17:00:00', \App\Support\Edisi::deadlineBerikut($e)->toDateTimeString());
     }
 
     public function test_pengingat_hanya_ke_yang_belum_beres(): void
